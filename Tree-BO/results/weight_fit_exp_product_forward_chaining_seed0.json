@@ -1,0 +1,1126 @@
+{
+  "weight": "exp_product",
+  "exam": "forward_chaining",
+  "optimizer": "cma",
+  "seed": 0,
+  "sigma_base": 1.0,
+  "holdout_sigma": "edge",
+  "n_edges": 21,
+  "n_folds": 5,
+  "folds": [
+    "rounds<=2->3",
+    "rounds<=3->4",
+    "rounds<=4->5",
+    "rounds<=5->6",
+    "rounds<=6->7"
+  ],
+  "strata": {
+    "lineage": {
+      "total": 3,
+      "holdout": 3
+    },
+    "foreign": {
+      "total": 18,
+      "holdout": 12
+    }
+  },
+  "params": {
+    "beta": 0.0028085946240846457,
+    "ell_trust": 0.19249768166960668
+  },
+  "holdout": {
+    "mean_log_likelihood": -0.6915992015435886,
+    "accuracy": 0.26666666666666666,
+    "n_holdout": 15,
+    "per_fold": [
+      -0.6930099752504786,
+      -0.6932216398978466,
+      -0.6932768744532902,
+      -0.6827384552781904,
+      -0.6957490628381372
+    ]
+  },
+  "baselines": {
+    "uniform": {
+      "mean_log_likelihood": -0.7040639181117191,
+      "accuracy": 0.4,
+      "n_holdout": 15,
+      "per_fold": [
+        -0.6951864878985218,
+        -0.7087535552038181,
+        -0.7007772985540158,
+        -0.7262512975388237,
+        -0.6893509513634161
+      ]
+    },
+    "lineage_only": {
+      "mean_log_likelihood": -0.6931471793607663,
+      "accuracy": 0.4,
+      "n_holdout": 15,
+      "per_fold": [
+        -0.6931471805599473,
+        -0.6931471805599614,
+        -0.6931471805599502,
+        -0.693147180559991,
+        -0.6931471745639816
+      ]
+    }
+  },
+  "kernel_hyperparameters": {
+    "lengthscale": [
+      0.3513428900396691
+    ],
+    "outputscale": 0.1000000146551316
+  },
+  "history": [
+    {
+      "eval": 0,
+      "params": {
+        "beta": 5.075095607482667,
+        "ell_trust": 0.1355972655999213
+      },
+      "mean_log_likelihood": -0.6931523676385475,
+      "accuracy": 0.3333333333333333,
+      "failed": false
+    },
+    {
+      "eval": 1,
+      "params": {
+        "beta": 0.5896820696846963,
+        "ell_trust": 0.085495647751445
+      },
+      "mean_log_likelihood": -0.6931970225139118,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 2,
+      "params": {
+        "beta": 2.375974405448344,
+        "ell_trust": 0.02502473365018281
+      },
+      "mean_log_likelihood": -0.6931471798576447,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 3,
+      "params": {
+        "beta": 5.724823757306461,
+        "ell_trust": 0.11677336284566113
+      },
+      "mean_log_likelihood": -0.6931490895353463,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 4,
+      "params": {
+        "beta": 1.375805112409824,
+        "ell_trust": 0.19482160779856614
+      },
+      "mean_log_likelihood": -0.6935190295333467,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 5,
+      "params": {
+        "beta": 4.31504579322184,
+        "ell_trust": 0.03185736846380025
+      },
+      "mean_log_likelihood": -0.6931471769736809,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 6,
+      "params": {
+        "beta": 0.902099096915344,
+        "ell_trust": 0.10743344663402696
+      },
+      "mean_log_likelihood": -0.6933286120625969,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 7,
+      "params": {
+        "beta": 10.42408210372523,
+        "ell_trust": 0.11788474968411596
+      },
+      "mean_log_likelihood": -0.6931471963648346,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 8,
+      "params": {
+        "beta": 2.366615124117464,
+        "ell_trust": 0.024722477927905277
+      },
+      "mean_log_likelihood": -0.6931471798576455,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 9,
+      "params": {
+        "beta": 1.9264598044905523,
+        "ell_trust": 0.06591732537223524
+      },
+      "mean_log_likelihood": -0.6931465095134873,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 10,
+      "params": {
+        "beta": 5.27777930744513,
+        "ell_trust": 0.015255580680150014
+      },
+      "mean_log_likelihood": -0.6931471798576472,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 11,
+      "params": {
+        "beta": 2.0641401556077694,
+        "ell_trust": 4.16147821424658
+      },
+      "mean_log_likelihood": -0.6935499302203598,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 12,
+      "params": {
+        "beta": 19.594149933900795,
+        "ell_trust": 0.031652497014310624
+      },
+      "mean_log_likelihood": -0.6931471798573785,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 13,
+      "params": {
+        "beta": 11.101944283867528,
+        "ell_trust": 0.04794474080380655
+      },
+      "mean_log_likelihood": -0.6931471798386304,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 14,
+      "params": {
+        "beta": 0.3685863502077948,
+        "ell_trust": 0.1691197581765516
+      },
+      "mean_log_likelihood": -0.6936022367962467,
+      "accuracy": 0.3333333333333333,
+      "failed": false
+    },
+    {
+      "eval": 15,
+      "params": {
+        "beta": 0.3493567773714398,
+        "ell_trust": 0.010075687265743595
+      },
+      "mean_log_likelihood": -0.6931455811169249,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 16,
+      "params": {
+        "beta": 13.567597198570793,
+        "ell_trust": 0.9902387037677991
+      },
+      "mean_log_likelihood": -0.69314718002476,
+      "accuracy": 0.3333333333333333,
+      "failed": false
+    },
+    {
+      "eval": 17,
+      "params": {
+        "beta": 13.725506591789038,
+        "ell_trust": 0.10591353973329178
+      },
+      "mean_log_likelihood": -0.6931471795994413,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 18,
+      "params": {
+        "beta": 10.344563564592772,
+        "ell_trust": 0.02951021231486724
+      },
+      "mean_log_likelihood": -0.6931471798575612,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 19,
+      "params": {
+        "beta": 1.2007471240727772,
+        "ell_trust": 0.04303883469461396
+      },
+      "mean_log_likelihood": -0.6931444063079328,
+      "accuracy": 0.3333333333333333,
+      "failed": false
+    },
+    {
+      "eval": 20,
+      "params": {
+        "beta": 0.9370594626734223,
+        "ell_trust": 0.19136618795177485
+      },
+      "mean_log_likelihood": -0.6936936299499492,
+      "accuracy": 0.3333333333333333,
+      "failed": false
+    },
+    {
+      "eval": 21,
+      "params": {
+        "beta": 0.17266769186677677,
+        "ell_trust": 0.1465140957143609
+      },
+      "mean_log_likelihood": -0.6930917455449117,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 22,
+      "params": {
+        "beta": 0.2634975988409815,
+        "ell_trust": 0.056032769976117544
+      },
+      "mean_log_likelihood": -0.6929258971275993,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 23,
+      "params": {
+        "beta": 2.797786031880205,
+        "ell_trust": 0.053527360212568924
+      },
+      "mean_log_likelihood": -0.6931459080263013,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 24,
+      "params": {
+        "beta": 0.11888793028959461,
+        "ell_trust": 0.046461217285696306
+      },
+      "mean_log_likelihood": -0.6927037062770262,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 25,
+      "params": {
+        "beta": 0.4015524629239609,
+        "ell_trust": 0.07582584154668691
+      },
+      "mean_log_likelihood": -0.6930774015734851,
+      "accuracy": 0.3333333333333333,
+      "failed": false
+    },
+    {
+      "eval": 26,
+      "params": {
+        "beta": 0.9210824927532774,
+        "ell_trust": 0.02034466593495779
+      },
+      "mean_log_likelihood": -0.6931457356408506,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 27,
+      "params": {
+        "beta": 2.375640580721268,
+        "ell_trust": 0.011446478722053567
+      },
+      "mean_log_likelihood": -0.6931471798576472,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 28,
+      "params": {
+        "beta": 0.48485723192071395,
+        "ell_trust": 0.02154097607719776
+      },
+      "mean_log_likelihood": -0.693124932725525,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 29,
+      "params": {
+        "beta": 1.2884497764902423,
+        "ell_trust": 0.012771421776999126
+      },
+      "mean_log_likelihood": -0.6931471507084319,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 30,
+      "params": {
+        "beta": 0.009338697211378377,
+        "ell_trust": 0.06766340603288466
+      },
+      "mean_log_likelihood": -0.6921400048369077,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 31,
+      "params": {
+        "beta": 0.05670320111086921,
+        "ell_trust": 0.067434195261806
+      },
+      "mean_log_likelihood": -0.6923809450630524,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 32,
+      "params": {
+        "beta": 0.8816244042608108,
+        "ell_trust": 0.0966490767675458
+      },
+      "mean_log_likelihood": -0.6932673718476299,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 33,
+      "params": {
+        "beta": 9.578627260796754,
+        "ell_trust": 0.12015985329411788
+      },
+      "mean_log_likelihood": -0.6931472221854326,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 34,
+      "params": {
+        "beta": 0.04177901402243377,
+        "ell_trust": 0.12021114542034594
+      },
+      "mean_log_likelihood": -0.692453949566848,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 35,
+      "params": {
+        "beta": 0.810718553917635,
+        "ell_trust": 0.045351863117605674
+      },
+      "mean_log_likelihood": -0.6931358268335285,
+      "accuracy": 0.3333333333333333,
+      "failed": false
+    },
+    {
+      "eval": 36,
+      "params": {
+        "beta": 0.022502889086845605,
+        "ell_trust": 0.10671096210613094
+      },
+      "mean_log_likelihood": -0.6923236143531227,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 37,
+      "params": {
+        "beta": 0.001987179230557004,
+        "ell_trust": 0.01059332587098131
+      },
+      "mean_log_likelihood": -0.6931276025885906,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 38,
+      "params": {
+        "beta": 0.0663037957515651,
+        "ell_trust": 0.010291750364946206
+      },
+      "mean_log_likelihood": -0.693136681124423,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 39,
+      "params": {
+        "beta": 0.01151366791313456,
+        "ell_trust": 0.010507204654493238
+      },
+      "mean_log_likelihood": -0.6931298652377452,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 40,
+      "params": {
+        "beta": 0.014207226313586487,
+        "ell_trust": 0.060164442335394246
+      },
+      "mean_log_likelihood": -0.692206234635893,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 41,
+      "params": {
+        "beta": 1.1682224197769644,
+        "ell_trust": 0.01714273070289846
+      },
+      "mean_log_likelihood": -0.6931469700294379,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 42,
+      "params": {
+        "beta": 0.01404247738190985,
+        "ell_trust": 0.021738059981077664
+      },
+      "mean_log_likelihood": -0.6927676933858827,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 43,
+      "params": {
+        "beta": 0.04448414312652287,
+        "ell_trust": 0.01363822289944768
+      },
+      "mean_log_likelihood": -0.6930733645051849,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 44,
+      "params": {
+        "beta": 0.0009119823346584627,
+        "ell_trust": 0.020320429113174557
+      },
+      "mean_log_likelihood": -0.6927889310666251,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 45,
+      "params": {
+        "beta": 0.00462558167275461,
+        "ell_trust": 0.06793189456987667
+      },
+      "mean_log_likelihood": -0.6921115970229568,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 46,
+      "params": {
+        "beta": 0.003205600534115009,
+        "ell_trust": 0.05970150807076286
+      },
+      "mean_log_likelihood": -0.6921494390441703,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 47,
+      "params": {
+        "beta": 0.0068601437167251055,
+        "ell_trust": 0.026764884890538028
+      },
+      "mean_log_likelihood": -0.6926023316428597,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 48,
+      "params": {
+        "beta": 0.0035297446085199276,
+        "ell_trust": 0.04551833884292042
+      },
+      "mean_log_likelihood": -0.6922930519063927,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 49,
+      "params": {
+        "beta": 0.012698301291382226,
+        "ell_trust": 0.1547903834056637
+      },
+      "mean_log_likelihood": -0.6919637145609151,
+      "accuracy": 0.3333333333333333,
+      "failed": false
+    },
+    {
+      "eval": 50,
+      "params": {
+        "beta": 0.007442101681010253,
+        "ell_trust": 0.018564541853266232
+      },
+      "mean_log_likelihood": -0.6928688571266702,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 51,
+      "params": {
+        "beta": 0.0037544833039146286,
+        "ell_trust": 0.39782309162842744
+      },
+      "mean_log_likelihood": -0.6974157289347604,
+      "accuracy": 0.2,
+      "failed": false
+    },
+    {
+      "eval": 52,
+      "params": {
+        "beta": 0.004869591635644396,
+        "ell_trust": 0.016270184539555754
+      },
+      "mean_log_likelihood": -0.6929559548867715,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 53,
+      "params": {
+        "beta": 0.03818306300678942,
+        "ell_trust": 0.08754794180194861
+      },
+      "mean_log_likelihood": -0.6923339325509474,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 54,
+      "params": {
+        "beta": 0.014557454831563196,
+        "ell_trust": 0.14837534471959304
+      },
+      "mean_log_likelihood": -0.6920492500742033,
+      "accuracy": 0.3333333333333333,
+      "failed": false
+    },
+    {
+      "eval": 55,
+      "params": {
+        "beta": 0.0010890381324818786,
+        "ell_trust": 0.06384344042404416
+      },
+      "mean_log_likelihood": -0.692109355103589,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 56,
+      "params": {
+        "beta": 0.05654377996140311,
+        "ell_trust": 0.11682452738151235
+      },
+      "mean_log_likelihood": -0.6925472504425899,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 57,
+      "params": {
+        "beta": 0.0028085946240846457,
+        "ell_trust": 0.19249768166960668
+      },
+      "mean_log_likelihood": -0.6915992015435886,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 58,
+      "params": {
+        "beta": 0.001128644431300579,
+        "ell_trust": 0.033833380987602524
+      },
+      "mean_log_likelihood": -0.6924368190072067,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 59,
+      "params": {
+        "beta": 0.019297367680707334,
+        "ell_trust": 0.026965574563860208
+      },
+      "mean_log_likelihood": -0.6926363477508805,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 60,
+      "params": {
+        "beta": 0.01624780109830204,
+        "ell_trust": 0.09985868565648004
+      },
+      "mean_log_likelihood": -0.6922622336349034,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 61,
+      "params": {
+        "beta": 0.015113227946503082,
+        "ell_trust": 0.09023235823617991
+      },
+      "mean_log_likelihood": -0.6922126583581759,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 62,
+      "params": {
+        "beta": 0.0014713359115751882,
+        "ell_trust": 0.030602112107014686
+      },
+      "mean_log_likelihood": -0.6924970257042321,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 63,
+      "params": {
+        "beta": 0.007030234657211176,
+        "ell_trust": 0.09233719911075451
+      },
+      "mean_log_likelihood": -0.6921705218890019,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 64,
+      "params": {
+        "beta": 0.0009674149706448719,
+        "ell_trust": 0.8659546052736051
+      },
+      "mean_log_likelihood": -0.7027549571560952,
+      "accuracy": 0.3333333333333333,
+      "failed": false
+    },
+    {
+      "eval": 65,
+      "params": {
+        "beta": 0.0026545025348174312,
+        "ell_trust": 0.4403282906906535
+      },
+      "mean_log_likelihood": -0.6985555572193559,
+      "accuracy": 0.2,
+      "failed": false
+    },
+    {
+      "eval": 66,
+      "params": {
+        "beta": 0.014936638850300245,
+        "ell_trust": 0.24235889063851057
+      },
+      "mean_log_likelihood": -0.6923480055696001,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 67,
+      "params": {
+        "beta": 0.0045991224470606305,
+        "ell_trust": 0.22869943317909974
+      },
+      "mean_log_likelihood": -0.6919608339764173,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 68,
+      "params": {
+        "beta": 0.016772480849138856,
+        "ell_trust": 0.14140722598028177
+      },
+      "mean_log_likelihood": -0.6921387200307191,
+      "accuracy": 0.5333333333333333,
+      "failed": false
+    },
+    {
+      "eval": 69,
+      "params": {
+        "beta": 0.049985042778941474,
+        "ell_trust": 0.1293556851372841
+      },
+      "mean_log_likelihood": -0.6924834544124084,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 70,
+      "params": {
+        "beta": 0.05665326228425183,
+        "ell_trust": 0.08491810104497367
+      },
+      "mean_log_likelihood": -0.6924155783747613,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 71,
+      "params": {
+        "beta": 0.006179626527609181,
+        "ell_trust": 0.09077082051669477
+      },
+      "mean_log_likelihood": -0.6921580253071616,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 72,
+      "params": {
+        "beta": 0.0023173991698428142,
+        "ell_trust": 0.07040778592534826
+      },
+      "mean_log_likelihood": -0.6920910100102501,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 73,
+      "params": {
+        "beta": 0.031154836944018674,
+        "ell_trust": 0.11543842976296323
+      },
+      "mean_log_likelihood": -0.6923884349592098,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 74,
+      "params": {
+        "beta": 0.0027981712439636855,
+        "ell_trust": 0.345704701760926
+      },
+      "mean_log_likelihood": -0.6957459025274405,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 75,
+      "params": {
+        "beta": 0.007914563747873181,
+        "ell_trust": 0.028493619929255736
+      },
+      "mean_log_likelihood": -0.6925649818638242,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 76,
+      "params": {
+        "beta": 0.02086979468811609,
+        "ell_trust": 0.4124517293916327
+      },
+      "mean_log_likelihood": -0.6975460968310357,
+      "accuracy": 0.2,
+      "failed": false
+    },
+    {
+      "eval": 77,
+      "params": {
+        "beta": 0.03805136452708295,
+        "ell_trust": 0.12236347387145051
+      },
+      "mean_log_likelihood": -0.6924247013488746,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 78,
+      "params": {
+        "beta": 0.004921875308445813,
+        "ell_trust": 0.10211870906384343
+      },
+      "mean_log_likelihood": -0.6921933131168655,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 79,
+      "params": {
+        "beta": 0.0011159559189524723,
+        "ell_trust": 0.1258738425121579
+      },
+      "mean_log_likelihood": -0.6921249891549165,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 80,
+      "params": {
+        "beta": 0.006438083461540212,
+        "ell_trust": 0.21139787409362143
+      },
+      "mean_log_likelihood": -0.6917391749656709,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 81,
+      "params": {
+        "beta": 0.00527201230872937,
+        "ell_trust": 0.05454465602361854
+      },
+      "mean_log_likelihood": -0.692205688952523,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 82,
+      "params": {
+        "beta": 0.006713028969010526,
+        "ell_trust": 0.14132748742247878
+      },
+      "mean_log_likelihood": -0.692044397593923,
+      "accuracy": 0.5333333333333333,
+      "failed": false
+    },
+    {
+      "eval": 83,
+      "params": {
+        "beta": 0.0011663760733400563,
+        "ell_trust": 0.03944436083109878
+      },
+      "mean_log_likelihood": -0.6923554467452271,
+      "accuracy": 0.4,
+      "failed": false
+    },
+    {
+      "eval": 84,
+      "params": {
+        "beta": 0.013863620967974577,
+        "ell_trust": 0.2034958255856711
+      },
+      "mean_log_likelihood": -0.6917699547986154,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 85,
+      "params": {
+        "beta": 0.0033979485279269773,
+        "ell_trust": 0.33683885575743633
+      },
+      "mean_log_likelihood": -0.6954272382211625,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 86,
+      "params": {
+        "beta": 0.0033925422239285703,
+        "ell_trust": 0.10333230549890039
+      },
+      "mean_log_likelihood": -0.6921856392330674,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 87,
+      "params": {
+        "beta": 0.002892422965633484,
+        "ell_trust": 0.386730957526389
+      },
+      "mean_log_likelihood": -0.6970980298621765,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 88,
+      "params": {
+        "beta": 0.00893563818354848,
+        "ell_trust": 0.10841146419902667
+      },
+      "mean_log_likelihood": -0.6922335087650733,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 89,
+      "params": {
+        "beta": 0.0014068499882604515,
+        "ell_trust": 0.26318933730904004
+      },
+      "mean_log_likelihood": -0.6928067282454126,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 90,
+      "params": {
+        "beta": 0.01384190410052456,
+        "ell_trust": 0.22558658823736277
+      },
+      "mean_log_likelihood": -0.6920088478937101,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 91,
+      "params": {
+        "beta": 0.010711447868008877,
+        "ell_trust": 0.19566319861557382
+      },
+      "mean_log_likelihood": -0.6917027414730045,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 92,
+      "params": {
+        "beta": 0.005315528303224244,
+        "ell_trust": 0.058101783354694604
+      },
+      "mean_log_likelihood": -0.692173977375978,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 93,
+      "params": {
+        "beta": 0.011793536770541372,
+        "ell_trust": 0.2119968971051388
+      },
+      "mean_log_likelihood": -0.6918096447206179,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 94,
+      "params": {
+        "beta": 0.01002366324732975,
+        "ell_trust": 0.11548136864311996
+      },
+      "mean_log_likelihood": -0.6922388656011059,
+      "accuracy": 0.4666666666666667,
+      "failed": false
+    },
+    {
+      "eval": 95,
+      "params": {
+        "beta": 0.0020213839655277583,
+        "ell_trust": 0.3049713670360326
+      },
+      "mean_log_likelihood": -0.6942659955909645,
+      "accuracy": 0.3333333333333333,
+      "failed": false
+    },
+    {
+      "eval": 96,
+      "params": {
+        "beta": 0.007949540210147502,
+        "ell_trust": 0.21638606906588884
+      },
+      "mean_log_likelihood": -0.6918118354522084,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 97,
+      "params": {
+        "beta": 0.015152625418995919,
+        "ell_trust": 0.15734860299036374
+      },
+      "mean_log_likelihood": -0.69196349541345,
+      "accuracy": 0.3333333333333333,
+      "failed": false
+    },
+    {
+      "eval": 98,
+      "params": {
+        "beta": 0.013411000484623794,
+        "ell_trust": 0.13508494616273833
+      },
+      "mean_log_likelihood": -0.6921640343458374,
+      "accuracy": 0.5333333333333333,
+      "failed": false
+    },
+    {
+      "eval": 99,
+      "params": {
+        "beta": 0.03585446633060859,
+        "ell_trust": 0.22638250277164393
+      },
+      "mean_log_likelihood": -0.6922493705167804,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 100,
+      "params": {
+        "beta": 0.08590534119603072,
+        "ell_trust": 0.2455237273433379
+      },
+      "mean_log_likelihood": -0.6929662718883356,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 101,
+      "params": {
+        "beta": 0.025360193325859533,
+        "ell_trust": 0.22351074404794996
+      },
+      "mean_log_likelihood": -0.6921008993063077,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    },
+    {
+      "eval": 102,
+      "params": {
+        "beta": 0.010460573096885167,
+        "ell_trust": 0.19813316230717773
+      },
+      "mean_log_likelihood": -0.6917054692630669,
+      "accuracy": 0.26666666666666666,
+      "failed": false
+    }
+  ],
+  "cross_exam": {
+    "exam": "stratified",
+    "fitted": {
+      "mean_log_likelihood": -0.6899035087399978,
+      "accuracy": 0.4,
+      "n_holdout": 5,
+      "per_fold": [
+        -0.6899035087399978
+      ]
+    },
+    "uniform": {
+      "mean_log_likelihood": -0.6977851015817694,
+      "accuracy": 0.6,
+      "n_holdout": 5,
+      "per_fold": [
+        -0.6977851015817694
+      ]
+    }
+  }
+}

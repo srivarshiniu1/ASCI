@@ -1,0 +1,24 @@
+==================================================================================
+Box vs ball — SFR weighted arm basin-B trajectories  (n=20 seeds)
+post_fork_warmup=2  fork@8/28  landing=[0.6, 0.85]  r=0.25  edge<0.1
+==================================================================================
+
+flip = 0.0  (control)
+  metric                                          box               ball
+  final incumbent regret                0.2007±0.0294      0.1543±0.0271
+  final incumbent -> x*_B               0.3033±0.0534      0.2944±0.0609
+  mean basinB winner -> x*_B            0.2712±0.0222      0.2824±0.0248
+  edge-pinned fraction                  0.4490±0.0530      0.4481±0.0644
+
+flip = 1.0  (attractor regime)
+  metric                                          box               ball
+  final incumbent regret                0.1568±0.0266      0.1994±0.0273
+  final incumbent -> x*_B               0.1944±0.0456      0.2480±0.0470
+  mean basinB winner -> x*_B            0.2602±0.0213      0.2761±0.0209
+  edge-pinned fraction                  0.3600±0.0449      0.4325±0.0545
+
+Lower is better everywhere. Ball should cut edge-pinned fraction and final->x*_B
+if it removes the corner attractor without overshooting.
+Saved /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/trust_diff/trajectories.png
+
+Saved CSV + plot in /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/trust_diff/

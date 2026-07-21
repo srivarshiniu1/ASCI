@@ -1,0 +1,13 @@
+==================================================================================
+PRIOR SWEEP  (geometry fixed: bw=0.42, rho=0.8, gate=0.331; flip=1.0)
+acceptance: ell(x0) < bw_half=0.105  AND  outputscale<9.5  AND  posterior not degenerate (spearman_B high)
+==================================================================================
+
+prior                       ell_x0  ell_x1  outsc  spear_B  inc_reg | verdict
+----------------------------------------------------------------------------------
+baseline G(3,6)~0.5          0.221   0.352   9.77    0.619    0.287 | still over-smoothed
+G(3,20) mode0.10             0.086   0.108   2.93    0.276    0.286 | resolves but DEGENERATE post
+G(2,20) mode0.05             0.045   0.057   2.68    0.017    0.308 | resolves but DEGENERATE post
+tightInterval 0.05-0.15      0.053   0.054   2.55    0.017    0.286 | resolves but DEGENERATE post
+
+corner-parking baseline regret ~0.287; drop toward ~0.057 means the fix works.

@@ -1,0 +1,9 @@
+torch>=2.2.0
+botorch>=0.10.0
+gpytorch>=1.11          # imported directly in baseline.py / weighted_gp.py
+numpy>=1.24.0
+scipy>=1.10.0
+pandas>=2.0.0           # experiments/ and camel2d/ scripts
+matplotlib>=3.7.0
+cma>=3.3.0              # optional: CMA-ES path in fit_weights.py (soft dep)
+pytest>=8.0.0

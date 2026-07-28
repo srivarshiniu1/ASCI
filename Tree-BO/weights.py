@@ -25,6 +25,26 @@ Two distances feed every weight:
 Both are non-negative and both mean "further away", so every weight here is
 non-increasing in each.
 
+The lineage exemption
+--------------------
+The spatial term answers "how far does utility information propagate", which
+is a question the GP kernel already answers with its Matérn lengthscale
+(fitted ~0.33 in the SFR runs, the same order as the default
+``ell_trust = 0.25``). Applying it to *active-lineage* edges therefore
+double-discounts: the run's own history gets muted purely for being far from
+wherever the active pointer has since wandered, and with two basins 0.55 apart
+that is ``exp(−0.55²/(2·0.25²)) = 0.089``, i.e. ``σ_e = 11`` on edges the run
+itself produced. Observed in a warmup round with *no* foreign edges at all:
+median lineage weight 0.019, and the near-flat likelihood pinned the GP's
+outputscale to its bound.
+
+So the graded weights answer only the question they are for — *trust*: is this
+comparison about the problem I am on now — and leave *smoothness* to the
+kernel. Every edge with ``d_topo == 0`` gets ``w = 1`` regardless of spatial
+distance; ``f_topo · g_spatial`` shapes foreign edges only. The pre-exemption
+behaviour stays reachable per-instance via ``lineage_exempt=False``, which is
+what an ablation arm constructs.
+
 Active pointer vs. x_B
 ---------------------
 ``__call__(edges, x_B, tree)`` takes ``x_B`` as an explicit *location* while
@@ -119,15 +139,40 @@ def _sigmoid(z: np.ndarray) -> np.ndarray:
 class _FeatureWeight:
     """Shared plumbing: walk the tree once, then defer to the math.
 
-    Subclasses implement ``weight_from_features``, a pure vectorized function of
-    the two distance arrays. Keeping it separate from the tree traversal is what
+    Subclasses implement ``_graded_weight``, a pure vectorized function of the
+    two distance arrays. Keeping it separate from the tree traversal is what
     lets the monotonicity tests sweep a distance grid directly.
+
+    ``weight_from_features`` is the template method around it and is the entry
+    point every caller uses — the loops via ``__call__``, the tests directly
+    with synthetic grids. It applies the lineage exemption and the ``[W_MIN,
+    W_MAX]`` clamp in one place, so ``ExpProductWeight`` and ``SigmoidWeight``
+    cannot drift apart on either: the cross-weight agreement tests compare them
+    point-for-point on a shared grid, and that comparison is only meaningful if
+    both are exempted by the same code.
     """
+
+    #: Give every active-lineage edge (``d_topo == 0``) ``w = 1`` regardless of
+    #: spatial distance — see "The lineage exemption" in the module docstring.
+    #: A plain class attribute, so it survives on subclasses that are not
+    #: dataclasses; the graded subclasses redeclare it as a trailing field to
+    #: make it settable per-instance. Deliberately *not* in ``params``: it
+    #: selects a mode, it is not a continuous hyperparameter, and ``params``
+    #: feeds the CMA-ES/L-BFGS parameter vectors in ``fit_weights``.
+    lineage_exempt: bool = True
+
+    def _graded_weight(
+        self, d_topo: np.ndarray, sq_dist: np.ndarray
+    ) -> np.ndarray:
+        raise NotImplementedError
 
     def weight_from_features(
         self, d_topo: np.ndarray, sq_dist: np.ndarray
     ) -> np.ndarray:
-        raise NotImplementedError
+        w = self._graded_weight(d_topo, sq_dist)
+        if self.lineage_exempt:
+            w = np.where(d_topo == 0, W_MAX, w)
+        return np.clip(w, W_MIN, W_MAX)
 
     def __call__(
         self, edges: Sequence[Edge], x_B: Sequence[float], tree: Tree
@@ -145,13 +190,15 @@ class ExpProductWeight(_FeatureWeight):
 
         w = exp(−β · d_topo) · exp(−‖x_e − x_B‖² / (2 · ℓ_trust²))
 
-    Reaches exactly 1 on the active lineage at the frontier (both distances
-    zero). ``beta`` controls how fast relevance falls off across forks,
-    ``ell_trust`` the radius of the spatial trust region.
+    applied to foreign edges only: under the default ``lineage_exempt=True``
+    every ``d_topo == 0`` edge is 1 outright, so ``ell_trust`` sets the spatial
+    trust radius *across* forks and never discounts the active lineage.
+    ``beta`` controls how fast relevance falls off across forks.
     """
 
     beta: float = 1.0
     ell_trust: float = 0.25
+    lineage_exempt: bool = True
 
     def __post_init__(self) -> None:
         if self.beta < 0:
@@ -163,13 +210,12 @@ class ExpProductWeight(_FeatureWeight):
     def params(self) -> dict:
         return {"beta": self.beta, "ell_trust": self.ell_trust}
 
-    def weight_from_features(
+    def _graded_weight(
         self, d_topo: np.ndarray, sq_dist: np.ndarray
     ) -> np.ndarray:
-        w = np.exp(-self.beta * d_topo) * np.exp(
+        return np.exp(-self.beta * d_topo) * np.exp(
             -sq_dist / (2.0 * self.ell_trust ** 2)
         )
-        return np.clip(w, W_MIN, W_MAX)
 
 
 @dataclass(frozen=True)
@@ -185,13 +231,18 @@ class SigmoidWeight(_FeatureWeight):
     by an unlucky parameter draw.
 
     Three free parameters — ``eta_topo``, ``eta_spatial``, ``bias`` — all
-    unconstrained reals. ``bias`` sets the ceiling: an edge at the frontier gets
-    ``σ(bias)``, which approaches but never reaches 1.
+    unconstrained reals. ``bias`` sets the ceiling on *foreign* edges: one at
+    ``d_topo = 1, sq_dist = 0`` gets ``σ(bias − softplus(eta_topo))``, which
+    approaches but never reaches 1. Lineage edges are exactly 1 under the
+    default ``lineage_exempt=True`` rather than ``σ(bias)`` — the same
+    exemption ``ExpProductWeight`` gets, applied by the shared base so the two
+    stay comparable.
     """
 
     eta_topo: float = 0.0
     eta_spatial: float = 0.0
     bias: float = 0.0
+    lineage_exempt: bool = True
 
     @property
     def params(self) -> dict:
@@ -201,7 +252,7 @@ class SigmoidWeight(_FeatureWeight):
             "bias": self.bias,
         }
 
-    def weight_from_features(
+    def _graded_weight(
         self, d_topo: np.ndarray, sq_dist: np.ndarray
     ) -> np.ndarray:
         z = (
@@ -209,7 +260,7 @@ class SigmoidWeight(_FeatureWeight):
             + _softplus(self.eta_spatial) * (-sq_dist)
             + self.bias
         )
-        return np.clip(_sigmoid(z), W_MIN, W_MAX)
+        return _sigmoid(z)
 
 
 @dataclass(frozen=True)
@@ -224,7 +275,7 @@ class UniformWeight(_FeatureWeight):
     def params(self) -> dict:
         return {}
 
-    def weight_from_features(
+    def _graded_weight(
         self, d_topo: np.ndarray, sq_dist: np.ndarray
     ) -> np.ndarray:
         return np.ones_like(d_topo)
@@ -251,8 +302,7 @@ class LineageOnlyWeight(_FeatureWeight):
     def params(self) -> dict:
         return {"eps": self.eps}
 
-    def weight_from_features(
+    def _graded_weight(
         self, d_topo: np.ndarray, sq_dist: np.ndarray
     ) -> np.ndarray:
-        w = np.where(d_topo == 0, 1.0, self.eps)
-        return np.clip(w, W_MIN, W_MAX)
+        return np.where(d_topo == 0, 1.0, self.eps)

@@ -111,23 +111,40 @@ def _best_so_far(model: Optional[PairwiseGP], tree: Tree) -> tuple:
 
 
 def _foreign_weight_summary(r: int, tree: Tree, w: np.ndarray) -> str:
-    """One-line per-round summary of the weights over foreign edges (d_topo > 0).
+    """One-line per-round summary of the weights, foreign (d_topo > 0) then
+    lineage (d_topo == 0).
 
-    Foreign edges are the ones the weighting is *supposed* to discount; the
-    lineage edges (d_topo == 0) always sit near 1, so summarising them adds
-    nothing. Reports spread and how many are effectively silenced (w < 0.1).
+    Foreign edges are the ones the weighting is *supposed* to discount. The
+    lineage half is not decoration: this summary used to omit it on the premise
+    that those edges "always sit near 1", and that premise was false — the
+    spatial term was applied to them too, so the run's own history was being
+    silenced whenever the active pointer moved, invisibly, because no column
+    here looked at it. Both halves report spread and how many are effectively
+    silenced (w < 0.1).
     """
     edges = tree.edges
     d = np.array([tree.d_topo(e) for e in edges])
     foreign = d > 0
     n = int(foreign.sum())
     if n == 0:
-        return f"round={r} weights[foreign]: none yet (no d_topo>0 edges)"
-    wf = w[foreign]
+        head = f"round={r} weights[foreign]: none yet (no d_topo>0 edges)"
+    else:
+        wf = w[foreign]
+        head = (
+            f"round={r} weights[foreign d>0]: n={n} "
+            f"min={wf.min():.3g} med={np.median(wf):.3g} max={wf.max():.3g} "
+            f"mean={wf.mean():.3g} frac<0.1={float((wf < 0.1).mean()):.2f}"
+        )
+
+    lineage = ~foreign
+    n_lin = int(lineage.sum())
+    if n_lin == 0:
+        return f"{head} | weights[lineage d==0]: none"
+    wl = w[lineage]
     return (
-        f"round={r} weights[foreign d>0]: n={n} "
-        f"min={wf.min():.3g} med={np.median(wf):.3g} max={wf.max():.3g} "
-        f"mean={wf.mean():.3g} frac<0.1={float((wf < 0.1).mean()):.2f}"
+        f"{head} | weights[lineage d==0]: n={n_lin} "
+        f"min={wl.min():.3g} med={np.median(wl):.3g} max={wl.max():.3g} "
+        f"mean={wl.mean():.3g} frac<0.1={float((wl < 0.1).mean()):.2f}"
     )
 
 

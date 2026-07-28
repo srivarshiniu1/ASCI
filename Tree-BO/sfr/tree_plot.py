@@ -1,4 +1,4 @@
-"""Per-round 2-D maps for the scripted SFR A->B runs (weighted arm).
+"""Per-round 2-D maps for the SFR runs — scripted A->B or dynamically branched.
 
 Two panels per round, side by side over the normalised [0, 1]^2 domain:
 
@@ -10,8 +10,14 @@ Two panels per round, side by side over the normalised [0, 1]^2 domain:
 Both panels carry the same tree overlay so belief and truth line up point for
 point: winner nodes coloured by basin (A vs B), loser (unselected) nodes grey,
 the current incumbent as a white star, the true per-basin optima as cyan ✕, the
-x0 = 0.5 basin split as a dashed line, and — once it fires — the scripted fork
-drawn as a black dashed arrow root -> B.
+x0 = 0.5 basin split as a dashed line, and every branch switch drawn as a black
+dashed arrow from the abandoned node to the resumed one.
+
+Branch switches come from two sources. Dynamic runs (``sfr.dynamic_loop``)
+record each policy jump in the log, so the arrows are read off ``jump_from`` /
+``jump_target`` directly and there may be several. Scripted runs
+(``sfr.scripted_loop``) have no such record, so the single fork is inferred from
+the tree instead.
 
 Unlike the camel maps this reconstructs per-round state from ``tree.edges``
 (each round contributes one winner + two losers at ``edge.round``), not from
@@ -104,6 +110,31 @@ def _basin(x) -> int:
     return 0 if float(x[0]) <= _SPLIT_VALUE else 1
 
 
+def _jump_arrows(tree, log, r):
+    """[(from_x, to_x)] for every policy jump fired up to round ``r``.
+
+    Dynamic runs (``sfr.dynamic_loop``) record the decision explicitly, so the
+    arrows are read straight off the log — no node-id inference needed, and a
+    run may jump any number of times. Empty for scripted runs, which fall back
+    to the single-fork inference in ``_round_state``.
+    """
+    arrows = []
+    for rec in log[: r + 1]:
+        src, dst = getattr(rec, "jump_from", None), getattr(rec, "jump_target", None)
+        if src is not None and dst is not None:
+            arrows.append((tree.node(src).x, tree.node(dst).x))
+    return arrows
+
+
+def _draw_arrow(ax, src_x, dst_x) -> None:
+    """Dashed black branch-switch arrow src -> dst, with an X at the source."""
+    ax.annotate("", xy=(dst_x[0], dst_x[1]), xytext=(src_x[0], src_x[1]),
+                arrowprops=dict(arrowstyle="-|>", color=_C_FORK, lw=2.0,
+                                linestyle=(0, (4, 2)), shrinkA=5, shrinkB=8),
+                zorder=7)
+    ax.scatter([src_x[0]], [src_x[1]], marker="X", s=70, color=_C_FORK, zorder=7)
+
+
 def _draw_tree(ax, tree, log, r, optima):
     """Overlay the round-r tree, incumbent, optima and split line onto ax.
 
@@ -140,14 +171,14 @@ def _draw_tree(ax, tree, log, r, optima):
                        [tree.node(n).x[1] for n in ids],
                        s=42, color=_C_BASIN[b], edgecolors="white", lw=0.6, zorder=6)
 
-    # Scripted fork arrow root -> B (once it exists).
-    if fork is not None:
-        root_x, b_x = tree.node(fork[0]).x, tree.node(fork[1]).x
-        ax.annotate("", xy=(b_x[0], b_x[1]), xytext=(root_x[0], root_x[1]),
-                    arrowprops=dict(arrowstyle="-|>", color=_C_FORK, lw=2.0,
-                                    linestyle=(0, (4, 2)), shrinkA=5, shrinkB=8),
-                    zorder=7)
-        ax.scatter([root_x[0]], [root_x[1]], marker="X", s=70, color=_C_FORK, zorder=7)
+    # Branch switches: every policy jump so far (dynamic runs), else the single
+    # scripted fork root -> B once it exists.
+    arrows = _jump_arrows(tree, log, r)
+    if arrows:
+        for src_x, dst_x in arrows:
+            _draw_arrow(ax, src_x, dst_x)
+    elif fork is not None:
+        _draw_arrow(ax, tree.node(fork[0]).x, tree.node(fork[1]).x)
 
     # Incumbent (posterior-argmax) — white star.
     inc = log[r].best_so_far_x
@@ -168,7 +199,7 @@ def _draw_tree(ax, tree, log, r, optima):
     ax.set_ylabel("x1 (ridge axis)")
 
 
-def _legend_handles(has_fork: bool):
+def _legend_handles(has_jump: bool):
     handles = [
         Line2D([], [], marker="o", ls="", color=_C_BASIN[0], markeredgecolor="white",
                markersize=7, label="winner (basin A)"),
@@ -179,13 +210,14 @@ def _legend_handles(has_fork: bool):
                markeredgecolor="black", markersize=13, label="incumbent"),
         Line2D([], [], marker="x", ls="", color=_C_OPT, markersize=8, label="true optimum"),
     ]
-    if has_fork:
+    if has_jump:
         handles.append(Line2D([], [], color=_C_FORK, ls=(0, (4, 2)), lw=2.0,
-                              marker=">", markersize=6, label="fork -> B"))
+                              marker=">", markersize=6, label="branch switch"))
     return handles
 
 
-def plot_round(tree, log, r, flip, true_contour, optima, out_path: Path) -> None:
+def plot_round(tree, log, r, flip, true_contour, optima, out_path: Path,
+               arm: str = "weighted") -> None:
     """Write one two-panel round_XX.png: GP posterior mean | true utility."""
     rec = log[r]
     fig, (axl, axr) = plt.subplots(1, 2, figsize=(13.5, 5.6))
@@ -209,17 +241,31 @@ def plot_round(tree, log, r, flip, true_contour, optima, out_path: Path) -> None
     _draw_tree(axr, tree, log, r, optima)
 
     _, _, _, fork = _round_state(tree, r)
+    arrows = _jump_arrows(tree, log, r)
     diag = rec.diagnostics or {}
     subtitle = (f"round {r:02d}  ·  phase={rec.phase}  ·  active basin="
-                f"{'A' if rec.active_basin == 0 else 'B'}  ·  forked={rec.forked}")
+                f"{'A' if rec.active_basin == 0 else 'B'}")
+    if rec.jump_target is not None:
+        subtitle += (f"  ·  JUMP[{rec.jump_criterion}] "
+                     f"{rec.jump_from}->{rec.jump_target}")
+    elif not any(getattr(x, "jump_target", None) is not None for x in log):
+        # Scripted run — no jump records anywhere, so report the fork flag.
+        subtitle += f"  ·  forked={rec.forked}"
     if diag:
         subtitle += (f"\nforeign edges={diag.get('n_foreign')}  "
                      f"w_foreign[min/med/max]="
                      f"{diag.get('w_foreign_min'):.2f}/{diag.get('w_foreign_median'):.2f}/"
                      f"{diag.get('w_foreign_max'):.2f}  silenced={diag.get('n_silenced')}  "
-                     f"fit_ok={diag.get('fit_ok')}")
-    fig.suptitle(f"SFR weighted · flip={flip}  ·  {subtitle}", fontsize=11)
-    fig.legend(handles=_legend_handles(fork is not None), fontsize=8,
+                     f"fit_ok={diag.get('fit_ok')}"
+                     f"\nlineage edges={diag.get('n_lineage')}  "
+                     f"w_lineage[min/med/max]="
+                     f"{diag.get('w_lineage_min', float('nan')):.2f}/"
+                     f"{diag.get('w_lineage_median', float('nan')):.2f}/"
+                     f"{diag.get('w_lineage_max', float('nan')):.2f}  "
+                     f"silenced={diag.get('n_silenced_lineage')}  "
+                     f"sigma_med={diag.get('sigma_median_lineage', float('nan')):.2f}")
+    fig.suptitle(f"SFR {arm} · flip={flip}  ·  {subtitle}", fontsize=11)
+    fig.legend(handles=_legend_handles(bool(arrows) or fork is not None), fontsize=8,
                loc="lower center", ncol=6, framealpha=0.9,
                bbox_to_anchor=(0.5, -0.02))
     fig.tight_layout(rect=(0, 0.03, 1, 0.94))
@@ -227,7 +273,7 @@ def plot_round(tree, log, r, flip, true_contour, optima, out_path: Path) -> None
     plt.close(fig)
 
 
-def plot_all_rounds(tree, log, flip, out_dir: Path) -> None:
+def plot_all_rounds(tree, log, flip, out_dir: Path, arm: str = "weighted") -> None:
     """Write round_XX.png for every round of one (flip, seed) weighted run.
 
     The true-utility contour and the per-basin optima are computed once and
@@ -239,4 +285,4 @@ def plot_all_rounds(tree, log, flip, out_dir: Path) -> None:
               for _, (x_star, _) in basin_optima(flip, per_axis=_OPT_GRID).items()]
     for r in range(len(log)):
         plot_round(tree, log, r, flip, true_contour, optima,
-                   out_dir / f"round_{r:02d}.png")
+                   out_dir / f"round_{r:02d}.png", arm=arm)

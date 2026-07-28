@@ -35,14 +35,22 @@ class SFRRoundRecord:
     active_x: tuple
     best_so_far_x: Optional[tuple]
     active_basin: int         # 0 = A, 1 = B (region of the active node)
-    forked: bool              # True only on the round the fork fires
-    phase: str                # "explore-A" | "fork" | "explore-B"
+    forked: bool              # True only on the round a branch switch fires
+    phase: str                # scripted: "explore-A" | "fork" | "explore-B"
+                              # dynamic:  "warmup" | "committed-warm"
+                              #           | "committed-forced" | "free"
     winner_id: Optional[int] = None      # tree node id of this round's winner
     loser_ids: Optional[tuple] = None    # tree node ids of this round's losers
     # Only populated when run_scripted_sfr(..., capture_models=True). Both stay
     # None on the default (sweep-regret) path so nothing extra is held per round.
     model: object = None                 # fitted PairwiseGP snapshot for this round
     diagnostics: Optional[dict] = None   # per-round debug quantities (see _round_diagnostics)
+    # Populated by the dynamic loop only (sfr.dynamic_loop); all None on the
+    # scripted path, whose branch switch is a fixed round, not a decision.
+    jump_from: Optional[int] = None       # node id the trigger jumped *from*
+    jump_target: Optional[int] = None     # node id the trigger jumped *to*
+    jump_criterion: Optional[str] = None  # "EI" | "KG" — which score chose the target
+    jump_scores: Optional[dict] = None    # active/target scores behind the decision
 
 
 def _active_basin(active_x: Tensor) -> int:
@@ -65,15 +73,24 @@ def _round_diagnostics(tree: Tree, w_vec, sigma, model, fit_ok: bool) -> dict:
     """Per-round debug quantities for the weighted arm.
 
     Foreign edges (``d_topo > 0``) are the ones the weighting is meant to
-    discount; lineage edges sit near w == 1 and are uninformative, so the weight
-    stats summarise the foreign subset only. ``n_silenced`` counts foreign edges
-    driven below w < 0.1 (effectively muted).
+    discount, and ``n_silenced`` counts foreign edges driven below w < 0.1
+    (effectively muted).
+
+    The ``*_lineage`` keys exist because their absence hid a bug. Summarising
+    only the foreign subset made lineage silencing *structurally* unloggable:
+    the table read ``sil == forgn``, i.e. "foreign edges muted, as designed",
+    while the spatial term was quietly muting the run's own history — edges no
+    column here touched. Keys are appended rather than reordered so logs
+    written before this stay diffable against ones written after.
     """
     w_np = torch.as_tensor(w_vec, dtype=torch.float64).detach().cpu().numpy()
     sig_np = torch.as_tensor(sigma, dtype=torch.float64).detach().cpu().numpy()
     d = np.array([tree.d_topo(e) for e in tree.edges])
     foreign = d > 0
+    lineage = ~foreign
     wf = w_np[foreign]
+    wl = w_np[lineage]
+    sig_l = sig_np[lineage]
     diag = {
         "n_edges": int(len(tree.edges)),
         "n_foreign": int(foreign.sum()),
@@ -86,6 +103,14 @@ def _round_diagnostics(tree: Tree, w_vec, sigma, model, fit_ok: bool) -> dict:
         "sigma_median": float(np.median(sig_np)),
         "sigma_max": float(sig_np.max()),
         "fit_ok": bool(fit_ok),
+        "n_lineage": int(lineage.sum()),
+        "w_lineage_min": float(wl.min()) if wl.size else float("nan"),
+        "w_lineage_median": float(np.median(wl)) if wl.size else float("nan"),
+        "w_lineage_max": float(wl.max()) if wl.size else float("nan"),
+        "n_silenced_lineage": int((wl < 0.1).sum()),
+        "sigma_median_lineage": (
+            float(np.median(sig_l)) if sig_l.size else float("nan")
+        ),
     }
     diag.update(_gp_hypers(model) if model is not None else
                 {"lengthscale": None, "outputscale": None})

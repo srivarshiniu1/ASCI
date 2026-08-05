@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>feel_tool — SFR weighting scrubber</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --line:#262b36; --fg:#e6e9ef; --muted:#8b93a3;
+          --accent:#c0392b; --accentB:#2a78d6; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex;
+           align-items:baseline; gap:14px; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; font-weight:650; }
+  header .meta { color:var(--muted); font-size:12px; }
+  .wrap { display:grid; grid-template-columns:340px 1fr; gap:0; min-height:calc(100vh - 52px); }
+  .controls { padding:18px 20px; border-right:1px solid var(--line); }
+  .main { padding:14px 20px; min-width:0; }
+  .ctl { margin-bottom:22px; }
+  .ctl label { display:flex; justify-content:space-between; font-weight:600; margin-bottom:6px; }
+  .ctl label .val { color:var(--accent); font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  .hint { color:var(--muted); font-size:11.5px; margin-top:4px; }
+  .roundctl label .val { color:var(--accentB); }
+  input[type=range].round { accent-color:var(--accentB); }
+  .seg { display:flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; width:fit-content; }
+  .seg button { background:var(--panel); color:var(--muted); border:none; padding:5px 13px;
+                cursor:pointer; font:inherit; font-size:12.5px; }
+  .seg button.on { background:var(--accent); color:#fff; }
+  .wlegend { margin-top:10px; font-size:11.5px; color:var(--muted); }
+  .wlegend .bar { display:inline-block; width:120px; height:10px; vertical-align:middle; margin:0 6px;
+                  border-radius:3px; border:1px solid var(--line);
+                  background:linear-gradient(90deg,#2b2d42,#9b4d80,#ff5fa2); }
+  #spinner { display:none; align-items:center; gap:9px; color:var(--muted);
+             font-size:12.5px; margin-top:4px; }
+  #spinner.on { display:flex; }
+  .dot { width:11px; height:11px; border-radius:50%; border:2px solid var(--line);
+         border-top-color:var(--accent); animation:spin .7s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  #plot { width:100%; height:420px; }
+  .maps { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:12px; }
+  .maps .cell { background:var(--panel); border:1px solid var(--line); border-radius:8px;
+                padding:6px 6px 2px; }
+  .maps .map { width:100%; height:300px; }
+  @media (max-width:1100px){ .maps{ grid-template-columns:1fr; } }
+  .diag { margin-top:12px; background:var(--panel); border:1px solid var(--line);
+          border-radius:8px; padding:14px 16px; }
+  .diag h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em;
+             color:var(--muted); margin:0 0 10px; font-weight:650; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px 18px; }
+  .kv { display:flex; justify-content:space-between; border-bottom:1px solid var(--line);
+        padding:3px 0; }
+  .kv .k { color:var(--muted); }
+  .kv .v { font-variant-numeric:tabular-nums; font-weight:600; }
+  .badge { display:inline-block; padding:1px 8px; border-radius:10px; font-size:11px;
+           font-weight:650; }
+  .bA { background:rgba(42,120,214,.18); color:#8fb8ec; }
+  .bB { background:rgba(192,57,43,.18); color:#e79b91; }
+  .warn { color:#e0b341; }
+  .err { color:var(--accent); padding:8px 0; }
+  footer { color:var(--muted); font-size:11px; padding:6px 20px 18px; }
+  code { background:#0b0d11; padding:1px 5px; border-radius:4px; }
+  @media (max-width:820px){ .wrap{ grid-template-columns:1fr; } .controls{ border-right:none; border-bottom:1px solid var(--line);} }
+</style>
+</head>
+<body>
+<header>
+  <h1>feel_tool</h1>
+  <span class="meta">scripted SFR · weighted arm · <b>flip=1</b> · <b>seed=54</b> · FULL (28 rounds, fork@8)</span>
+</header>
+
+<div class="wrap">
+  <div class="controls">
+    <div class="ctl">
+      <label>β <span class="hint" style="font-weight:400">(topological decay)</span>
+        <span class="val" id="betaVal">1.00</span></label>
+      <input type="range" id="beta" min="0" max="3" step="0.05" value="1.0">
+      <div class="hint">exp(−β·d_topo). Fires the re-run on release.</div>
+    </div>
+
+    <div class="ctl">
+      <label>ℓ_trust <span class="hint" style="font-weight:400">(spatial radius)</span>
+        <span class="val" id="ellVal">0.25</span></label>
+      <input type="range" id="ell" min="0.05" max="1" step="0.05" value="0.25">
+      <div class="hint">exp(−‖x_e−x_B‖²/2ℓ²). Fires the re-run on release.</div>
+    </div>
+
+    <div id="spinner"><span class="dot"></span><span>running full 28-round loop…</span></div>
+
+    <div class="ctl roundctl" style="margin-top:26px">
+      <label>round <span class="val" id="roundVal">0</span></label>
+      <input type="range" class="round" id="round" min="0" max="27" step="1" value="0">
+      <div class="hint">Scrubs the cached run — instant, no re-fit.</div>
+    </div>
+
+    <div class="ctl" style="margin-top:20px">
+      <label style="margin-bottom:8px">node colour</label>
+      <div class="seg">
+        <button data-mode="selection" class="on">selection</button>
+        <button data-mode="weight">weight w</button>
+      </div>
+      <div id="wlegend" class="wlegend" style="display:none">
+        low <span class="bar"></span> high
+        <div class="hint" style="margin-top:6px">each past node shaded by its comparison weight
+          <code>w = e^(−β·d_topo)·e^(−‖x_e−x_B‖²/2ℓ²)</code> against the current active node —
+          faded = discounted, pink = fully trusted</div>
+      </div>
+    </div>
+
+    <div id="phaseline" class="hint"></div>
+  </div>
+
+  <div class="main">
+    <div id="plot"></div>
+    <div class="maps">
+      <div class="cell"><div id="mapGT" class="map"></div></div>
+      <div class="cell"><div id="mapGP" class="map"></div></div>
+      <div class="cell"><div id="mapEI" class="map"></div></div>
+    </div>
+    <div id="err" class="err"></div>
+    <div class="diag">
+      <h2>round diagnostics</h2>
+      <div id="diaggrid" class="grid"></div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  top: posterior mean ± 1σ along the ridge axis through the active node · edge markers
+  colored by weight <code>w = exp(−β·d_topo)·exp(−‖x_e−x_B‖²/2ℓ²)</code><br>
+  maps: ground truth u*(x) · GP posterior mean · qLogNEI acquisition (the loop's own; floored at its
+  80th pct so only the top shows). Tree overlay — <b>selection</b> mode: selected nodes
+  <b style="color:#ff5fa2">pink</b>, earlier unselected <b style="color:#9aa0a6">grey</b>, this round's
+  unselected <b style="color:#8b93a3">dark grey</b>; <b>weight</b> mode: every past node shaded by its
+  comparison weight w against the current active node (faded = discounted). Active node = black ring,
+  incumbent ★, true optima ✕. On the acqf map the dotted circle is the trust ball and ◆ the next-sample
+  argmax within basin∩ball.
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+let RUN = null;          // last full run payload
+const clientCache = {};  // key "b_l" -> payload
+
+function key(b, l){ return b.toFixed(2) + "_" + l.toFixed(2); }
+
+async function fetchRun(beta, ell){
+  const k = key(beta, ell);
+  if (clientCache[k]) return clientCache[k];
+  $("spinner").classList.add("on");
+  $("err").textContent = "";
+  try {
+    const res = await fetch("/run", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({beta, ell})
+    });
+    if(!res.ok){ throw new Error((await res.json()).error || res.statusText); }
+    const data = await res.json();
+    clientCache[k] = data;
+    return data;
+  } catch(e){
+    $("err").textContent = "run failed: " + e.message;
+    return null;
+  } finally {
+    $("spinner").classList.remove("on");
+  }
+}
+
+function fmt(v, d=3){
+  if(v === null || v === undefined || Number.isNaN(v)) return "—";
+  return (typeof v === "number") ? v.toFixed(d) : v;
+}
+
+function render(){
+  if(!RUN) return;
+  const r = +$("round").value;
+  const rd = RUN.rounds[r];
+  $("roundVal").textContent = r;
+
+  const basinCls = rd.basin === "A" ? "bA" : "bB";
+  $("phaseline").innerHTML =
+    `<span class="badge ${basinCls}">basin ${rd.basin}</span> ` +
+    `phase <b>${rd.phase}</b>${rd.forked ? " · <b>FORK</b>" : ""}`;
+
+  drawPlot(rd);
+  drawMaps(rd);
+  drawDiag(rd);
+}
+
+const C_PINK = "#ff5fa2",       // selected (winner) nodes
+      C_GREY = "#9aa0a6",       // earlier unselected (loser) nodes
+      C_DGREY = "#4b525c";      // current round's unselected nodes
+// weight colourscale — dim slate (discounted) → hot pink (fully trusted); the
+// #wlegend CSS gradient mirrors these stops.
+const WSCALE = [[0, "#2b2d42"], [0.5, "#9b4d80"], [1, "#ff5fa2"]];
+let nodeMode = "selection";
+
+// Overlay traces shared by all three 2-D maps: the tree structure (edges + nodes
+// coloured either by selection status or by their weight against the current
+// active node), the active node, incumbent, and optima.
+function overlays(rd){
+  const t = [];
+  const R = rd.round;
+  const vis = (RUN.nodes || []).filter(n => n.r <= R);
+
+  // tree edges: each node linked to its parent (nulls break the polyline)
+  const ex = [], ey = [];
+  vis.forEach(n => { if(n.p){ ex.push(n.p[0], n.x[0], null); ey.push(n.p[1], n.x[1], null); } });
+  if(ex.length) t.push({ x:ex, y:ey, mode:"lines", hoverinfo:"skip", showlegend:false,
+      line:{color:"rgba(210,210,210,0.35)", width:1} });
+
+  if(nodeMode === "weight"){
+    // Every candidate node of round k shares round k's comparison weight,
+    // recomputed against the current active node (rd.edges carries both).
+    const rw = {};
+    rd.edges.forEach(e => { rw[e.round] = e.w; });
+    const cand = vis.filter(n => n.role !== "node" && rw[n.r] !== undefined);
+    if(cand.length) t.push({
+      x:cand.map(n=>n.x[0]), y:cand.map(n=>n.x[1]), mode:"markers", type:"scatter",
+      marker:{ size:cand.map(n=> 6 + 6*rw[n.r]), color:cand.map(n=>rw[n.r]),
+        colorscale:WSCALE, cmin:0, cmax:1, showscale:false, line:{color:"white", width:0.6} },
+      text:cand.map(n=>`w=${rw[n.r].toFixed(3)}  ·  round ${n.r}  ·  ${n.role}`),
+      hovertemplate:"%{text}<extra></extra>" });
+    // structural nodes (root / fork) have no comparison weight — neutral square
+    const st = vis.filter(n => n.role === "node");
+    if(st.length) t.push({ x:st.map(n=>n.x[0]), y:st.map(n=>n.x[1]), mode:"markers", type:"scatter",
+      marker:{size:8, color:"#cfd3da", symbol:"square", line:{color:"black", width:1}},
+      hoverinfo:"skip", showlegend:false });
+  } else {
+    const scat = (nodes, color, size) => {
+      if(!nodes.length) return;
+      t.push({ x:nodes.map(n=>n.x[0]), y:nodes.map(n=>n.x[1]), mode:"markers", type:"scatter",
+        marker:{size:size, color:color, line:{color:"white", width:0.6}},
+        hoverinfo:"skip", showlegend:false });
+    };
+    // earlier losers (grey), current-round losers (dark grey), selected (pink)
+    scat(vis.filter(n => n.role === "loser" && n.r <  R), C_GREY, 7);
+    scat(vis.filter(n => n.role === "loser" && n.r === R), C_DGREY, 8);
+    scat(vis.filter(n => n.role !== "loser"), C_PINK, 8);
+  }
+
+  // true optima — cyan ×
+  if(RUN.optima) t.push({ x:RUN.optima.map(o=>o[0]), y:RUN.optima.map(o=>o[1]),
+      mode:"markers", type:"scatter", marker:{symbol:"x", size:11, color:"#00c2d6", line:{width:2}},
+      hoverinfo:"skip", showlegend:false });
+  // active node — black ring (the frontier every weight is measured against)
+  t.push({ x:[rd.active_x[0]], y:[rd.active_x[1]], mode:"markers", type:"scatter",
+      marker:{size:13, color:C_PINK, line:{color:"black", width:1.8}},
+      hoverinfo:"skip", showlegend:false });
+  // incumbent — white star
+  if(rd.incumbent) t.push({ x:[rd.incumbent[0]], y:[rd.incumbent[1]], mode:"markers", type:"scatter",
+      marker:{symbol:"star", size:16, color:"white", line:{color:"black", width:1}},
+      hoverinfo:"skip", showlegend:false });
+  return t;
+}
+
+function mapLayout(title){
+  return {
+    paper_bgcolor:"#171a21", plot_bgcolor:"#171a21", font:{color:"#e6e9ef", size:11},
+    margin:{l:34, r:8, t:26, b:30}, title:{text:title, font:{size:12}},
+    xaxis:{ title:"x0 (basin)", range:[0,1], constrain:"domain", gridcolor:"#20252f", zeroline:false },
+    yaxis:{ title:"x1 (ridge)", range:[0,1], scaleanchor:"x", gridcolor:"#20252f", zeroline:false },
+    shapes:[{ type:"line", x0:0.5, x1:0.5, y0:0, y1:1, yref:"paper",
+              line:{color:"#888", dash:"dash", width:1} }],
+    showlegend:false
+  };
+}
+
+function heatmap(z, scale, axis, zmin){
+  const h = { z:z, x:axis, y:axis, type:"heatmap", colorscale:scale,
+              colorbar:{thickness:9, len:0.9, x:1.0, xpad:0}, hoverinfo:"skip", zsmooth:"best" };
+  if(zmin !== undefined && zmin !== null) h.zmin = zmin;
+  return h;
+}
+
+function drawMap(div, z, title, scale, rd, axis, opts){
+  opts = opts || {};
+  const layout = mapLayout(title);
+  if(!z){
+    Plotly.react(div, [], {...layout,
+      annotations:[{text:"no model yet", showarrow:false,
+        font:{color:"#8b93a3"}, x:0.5, y:0.5, xref:"paper", yref:"paper"}]},
+      {displayModeBar:false, responsive:true});
+    return;
+  }
+  const traces = [heatmap(z, scale, axis, opts.zmin), ...overlays(rd)];
+  if(opts.ball){  // trust ball the loop proposes within, centred on active node
+    const r = opts.ball, c = rd.active_x;
+    layout.shapes.push({ type:"circle", x0:c[0]-r, x1:c[0]+r, y0:c[1]-r, y1:c[1]+r,
+      line:{color:"#7CFC00", width:1.2, dash:"dot"} });
+  }
+  if(opts.next){  // acqf argmax within the feasible region = the loop's next proposal
+    traces.push({ x:[opts.next[0]], y:[opts.next[1]], mode:"markers", type:"scatter",
+      marker:{symbol:"diamond", size:13, color:"#7CFC00", line:{color:"black", width:1.2}},
+      hoverinfo:"skip", showlegend:false });
+  }
+  Plotly.react(div, traces, layout, {displayModeBar:false, responsive:true});
+}
+
+function drawMaps(rd){
+  drawMap("mapGT", RUN.true_utility, "ground truth  u*(x)  ·  flip=1", "Magma", rd, RUN.grid2d, {});
+  drawMap("mapGP", rd.gp_mean_2d, `GP posterior mean  ·  round ${rd.round}`, "Viridis", rd, RUN.grid2d, {});
+  drawMap("mapEI", rd.ei_2d, `acquisition — qLogNEI  ·  round ${rd.round}`, "Hot", rd,
+          RUN.grid2d_ei, {zmin: rd.ei_zmin, next: rd.ei_argmax, ball: RUN.trust_radius});
+}
+
+function drawPlot(rd){
+  const grid = RUN.slice_grid;
+  const post = rd.posterior;
+  const traces = [];
+
+  if(post && post.mean){
+    const mean = post.mean, sd = post.var.map(v => Math.sqrt(Math.max(0, v)));
+    const upper = mean.map((m,i)=> m + sd[i]);
+    const lower = mean.map((m,i)=> m - sd[i]);
+    // band (±1σ)
+    traces.push({
+      x: grid.concat(grid.slice().reverse()),
+      y: upper.concat(lower.slice().reverse()),
+      fill:"toself", fillcolor:"rgba(120,150,200,0.16)",
+      line:{width:0}, hoverinfo:"skip", showlegend:false, type:"scatter"
+    });
+    traces.push({
+      x: grid, y: mean, mode:"lines", name:"posterior mean",
+      line:{color:"#8fb8ec", width:2.4}, type:"scatter",
+      hovertemplate:"x%{x:.3f} → μ=%{y:.3f}<extra></extra>"
+    });
+  }
+
+  // edge markers colored by w
+  const ed = rd.edges;
+  if(ed.length){
+    traces.push({
+      x: ed.map(e=>e.x_axis), y: ed.map(e=>e.post_mean),
+      mode:"markers", type:"scatter", name:"edges",
+      marker:{
+        size: ed.map(e=> 8 + 4*e.d_topo),
+        color: ed.map(e=>e.w), colorscale:"YlOrRd", cmin:0, cmax:1,
+        reversescale:true, showscale:true,
+        colorbar:{title:"w", thickness:12, len:0.7, x:1.02},
+        line:{color:"#0f1115", width:1}
+      },
+      text: ed.map(e=>
+        `w=${fmt(e.w)}<br>d_topo=${e.d_topo}<br>dist=${fmt(e.dist_to_xB)}` +
+        `<br>f_topo=${fmt(e.f_topo)} · g_spatial=${fmt(e.g_spatial)}` +
+        `<br>x_e=[${e.x_e.map(v=>fmt(v,2)).join(", ")}]`),
+      hovertemplate:"%{text}<extra></extra>"
+    });
+  }
+
+  const shapes = [{
+    type:"line", x0:rd.active_axis, x1:rd.active_axis, y0:0, y1:1, yref:"paper",
+    line:{color:"#c0392b", width:1.5, dash:"dot"}
+  }];
+
+  const layout = {
+    paper_bgcolor:"#0f1115", plot_bgcolor:"#0f1115",
+    font:{color:"#e6e9ef", size:12},
+    margin:{l:52, r:70, t:34, b:44},
+    title:{ text:`round ${rd.round} — posterior along ridge axis (x${RUN.ridge_axis}) through active node`,
+            font:{size:13} },
+    xaxis:{ title:`x${RUN.ridge_axis} (ridge axis)`, gridcolor:"#20252f", zeroline:false, range:[0,1] },
+    yaxis:{ title:"posterior utility (up to affine)", gridcolor:"#20252f", zeroline:false },
+    shapes, showlegend:false, hovermode:"closest"
+  };
+  Plotly.react("plot", traces, layout, {displayModeBar:false, responsive:true});
+}
+
+function kv(k, v){ return `<div class="kv"><span class="k">${k}</span><span class="v">${v}</span></div>`; }
+
+function drawDiag(rd){
+  const d = rd.diagnostics;
+  const fitCls = d.fit_ok ? "" : "warn";
+  $("diaggrid").innerHTML = [
+    kv("round", rd.round),
+    kv("phase", rd.phase),
+    kv("active basin", `<span class="badge ${rd.basin==='A'?'bA':'bB'}">${rd.basin}</span>`),
+    kv("forked", rd.forked ? "yes" : "no"),
+    kv("active x", `[${rd.active_x.map(v=>fmt(v,3)).join(", ")}]`),
+    kv("incumbent regret", fmt(rd.incumbent_regret, 4)),
+    kv("edges (foreign)", `${d.n_edges} (${d.n_foreign})`),
+    kv("d_topo max", d.d_topo_max),
+    kv("w_foreign min", fmt(d.w_foreign_min)),
+    kv("w_foreign median", fmt(d.w_foreign_median)),
+    kv("w_foreign max", fmt(d.w_foreign_max)),
+    kv("n_silenced (w<0.1)", d.n_silenced),
+    kv("σ median", fmt(d.sigma_median)),
+    `<div class="kv"><span class="k">fit ok</span><span class="v ${fitCls}">${d.fit_ok ? "yes" : "NO"}</span></div>`,
+  ].join("");
+}
+
+async function reRun(){
+  const beta = +$("beta").value, ell = +$("ell").value;
+  const data = await fetchRun(beta, ell);
+  if(!data) return;
+  RUN = data;
+  const rslider = $("round");
+  rslider.max = data.n_rounds - 1;
+  if(+rslider.value > data.n_rounds - 1) rslider.value = data.n_rounds - 1;
+  render();
+}
+
+// β / ℓ: update label live, but only re-run on release (change event).
+$("beta").addEventListener("input", e => $("betaVal").textContent = (+e.target.value).toFixed(2));
+$("ell").addEventListener("input",  e => $("ellVal").textContent  = (+e.target.value).toFixed(2));
+$("beta").addEventListener("change", reRun);
+$("ell").addEventListener("change", reRun);
+// round: instant client-side replay.
+$("round").addEventListener("input", render);
+// node-colour mode toggle: pure client-side re-render.
+document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+  nodeMode = b.dataset.mode;
+  document.querySelectorAll(".seg button").forEach(x => x.classList.toggle("on", x === b));
+  $("wlegend").style.display = nodeMode === "weight" ? "block" : "none";
+  render();
+}));
+
+reRun();
+</script>
+</body>
+</html>

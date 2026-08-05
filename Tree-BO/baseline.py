@@ -64,22 +64,103 @@ def _tree_to_model_inputs(tree: Tree) -> tuple[Tensor, Tensor]:
     return datapoints, comparisons
 
 
+#: Hyperparameter boxes, named so the exact-bound restoration below and the
+#: constraint construction cannot drift apart.
+LENGTHSCALE_BOUNDS = (0.05, 2.0)
+# Retained as the constraint interval even though the outputscale is no longer
+# fitted: OUTPUTSCALE_FIXED must sit strictly inside it for the sigmoid
+# transform to round-trip, and keeping the interval wide is what makes that
+# true. See _make_covar_module for why the parameter is frozen by
+# requires_grad rather than by narrowing these bounds.
+OUTPUTSCALE_BOUNDS = (0.1, 10.0)
+# The pinned signal scale. 1.0 with sigma_base = 1.0 sets the identified
+# ratio s/sigma_e to 1 — the canonical representative of the affine equivalence
+# class that preference data cannot resolve (see bench/metrics.rank_correlation
+# on why utility is identified only up to a positive affine transform).
+OUTPUTSCALE_FIXED: float = 1.0
+
+
+def _set_exact_bounds(constraint, bounds: tuple[float, float]) -> None:
+    """Rewrite an ``Interval``'s bounds as exact float64.
+
+    ``lower_bound``/``upper_bound`` are registered buffers, so assigning a
+    tensor to the attribute replaces the buffer in place on the constraint —
+    which is a module we just constructed and own outright, not anything a
+    caller handed us.
+    """
+    lower, upper = bounds
+    constraint.lower_bound = torch.as_tensor(lower, dtype=torch.float64)
+    constraint.upper_bound = torch.as_tensor(upper, dtype=torch.float64)
+
+
 def _make_covar_module(dim: int) -> ScaleKernel:
     """Matern(5/2) kernel with lengthscale/outputscale pinned to domain scale.
 
+    Returned in float64, converted explicitly after construction. The ``dtype=``
+    keyword these kernels accept does *not* set the parameter dtype — gpytorch
+    takes it into ``**kwargs`` and drops it, so passing ``torch.float64`` there
+    produced float32 raw parameters and a lengthscale of 1.024999976158142
+    instead of 1.025. That went unnoticed because every consumer either promoted
+    the module (``PairwiseGP`` matches its float64 datapoints) or converted it at
+    the point of use, so the only visible trace was float32 rounding in the
+    initial hyperparameters.
+
+    The assertion is on the *raw* parameters rather than the transformed
+    lengthscale, because the transform runs in the dtype of whatever it is
+    handed: a float32 raw parameter read through a float64 constraint can print
+    as a convincing float64 value. Raw is where the dtype actually lives.
     """
     base_kernel = MaternKernel(
         nu=2.5,
         ard_num_dims=dim,
         lengthscale_prior=GammaPrior(3.0, 6.0),
-        lengthscale_constraint=Interval(0.05, 2.0),
-        dtype=torch.float64,
+        lengthscale_constraint=Interval(*LENGTHSCALE_BOUNDS),
     )
-    return ScaleKernel(
+    covar = ScaleKernel(
         base_kernel,
-        outputscale_constraint=Interval(0.1, 10.0),
-        dtype=torch.float64,
-    )
+        outputscale_constraint=Interval(*OUTPUTSCALE_BOUNDS),
+    ).to(torch.float64)
+
+    # ``Interval`` stores its bounds as float32 whatever it is handed — passing
+    # float64 tensors makes it worse, not better, because they round-trip
+    # through float32 twice. Widening the module afterwards preserves the
+    # rounding rather than undoing it, so 0.05 stays 0.05000000074505806 and the
+    # initial lengthscale lands on 1.025000000372529. Restore the bounds to
+    # their exact float64 values so the transform is exact.
+    _set_exact_bounds(covar.base_kernel.raw_lengthscale_constraint, LENGTHSCALE_BOUNDS)
+    _set_exact_bounds(covar.raw_outputscale_constraint, OUTPUTSCALE_BOUNDS)
+
+    # Outputscale is pinned, not fitted. In a probit pairwise model the data
+    # constrain only the ratio s/sigma_e: P(win) = Phi(s * df_unit / sigma_e),
+    # so scaling s and sigma_e together leaves the likelihood identical. Under
+    # near-separation the MLE for that ratio does not exist — the likelihood
+    # increases monotonically toward infinite confidence — and the optimizer
+    # walks s to whichever end of OUTPUTSCALE_BOUNDS it is heading for. Measured
+    # on the 4-seed quick sweep: 59 of 75 fitted rounds sat at 10.00 and 8 more
+    # at 0.10, i.e. 89% of fits ended on a bound rather than at an interior
+    # optimum. A flat posterior mean is the downstream symptom, and it is what
+    # drives EI to the corners of the trust region — 44% of post-warmup selected
+    # points landed exactly on the box boundary.
+    #
+    # sigma_base is already fixed at 1.0 (weighted_gp.SIGMA_BASE, never
+    # optimized), so pinning s = 1.0 fixes the identified ratio at 1 and closes
+    # the degree of freedom rather than moving it to the other parameter.
+    #
+    # requires_grad_(False) is the mechanism, deliberately: collapsing
+    # OUTPUTSCALE_BOUNDS to [1, 1] would leave raw_outputscale in the graph with
+    # a zero-width sigmoid transform, whose gradient is 0/0. The bounds stay as
+    # they are and the parameter simply leaves the optimizer's list.
+    with torch.no_grad():
+        covar.outputscale = torch.as_tensor(OUTPUTSCALE_FIXED, dtype=torch.float64)
+    covar.raw_outputscale.requires_grad_(False)
+
+    for name, param in covar.named_parameters():
+        if param.dtype is not torch.float64:
+            raise AssertionError(
+                f"{name} is {param.dtype}, expected torch.float64 — the "
+                "explicit .to() after construction did not take"
+            )
+    return covar
 
 
 def fit_model(tree: Tree) -> PairwiseGP:

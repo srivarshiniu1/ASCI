@@ -23,6 +23,8 @@ test_run_branching.py validate this invariant for every code path.
 
 from __future__ import annotations
 
+import copy
+
 import math
 from dataclasses import dataclass
 from typing import Callable, Optional
@@ -42,7 +44,13 @@ from baseline import (
 from backtrack.policy import BacktrackPolicy, RoundState
 from backtrack.scoring import ei_over_grid
 from weights import WeightFunction
-from weighted_gp import SIGMA_BASE, SIGMA_MAX, fit_weighted_pairwise_gp, sigma_from_weights
+from weighted_gp import (
+    SIGMA_BASE,
+    SIGMA_MAX,
+    fit_weighted_pairwise_gp,
+    prior_bootstrap_kernel,
+    sigma_from_weights,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -75,6 +83,14 @@ class BranchingRoundRecord:
     jump_target:
         Node ID of the resume node selected by the trigger (None if
         jumped=False).
+    weight_spatial_mode / weight_kernel_source:
+        How this round's weights were computed. ``spatial_mode`` is the arm's
+        setting; ``kernel_source`` is "prior_bootstrap" on the cold-start round
+        and "lagged" once a fit exists to carry forward. Both are None when the
+        run is unweighted. Recorded because ``spatial_mode="off"`` and a
+        ρ̂-less cold start produce identical weights, and a result whose
+        configuration can only be inferred from its numbers is not a result you
+        can audit.
     phase:
         Candidate-generation mode for this round:
           "warmup"           — global random (r < WARMUP_ROUNDS or no model)
@@ -90,17 +106,73 @@ class BranchingRoundRecord:
     jumped:        bool
     jump_target:   Optional[int]
     phase:         str
+    # Provenance of the weight computation, so a run's configuration is
+    # readable from its log rather than reverse-engineered from weight values.
+    # spatial_mode="off" and a cold-start kernel used to be indistinguishable
+    # downstream; these two fields are what separate them.
+    #
+    # "l1" | "off" | "kernel" | None if unweighted. "on" was the old name for
+    # "kernel" and no longer exists — a log carrying it predates the L1 spatial
+    # term, so its beta/gamma are on a different scale and do not compare.
+    weight_spatial_mode:  Optional[str] = None
+    weight_kernel_source: Optional[str] = None   # "lagged" | "prior_bootstrap"
 
 
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
 
+def _visited_nodes(tree: Tree) -> list[int]:
+    """Node ids the run actually stood on, sorted.
+
+    A round proposes three designs and the oracle selects one. The other two
+    are *rejected proposals*: the simulated designer looked at them and said
+    no. They sit in the tree because invariant I2 keeps every comparison, not
+    because the run ever occupied them.
+
+    Visited means any of:
+      * the root — the starting design, selected by construction;
+      * a comparison winner — a design the designer chose;
+      * any node with children — the run explored onward from it, which is how
+        a *resumed* node qualifies. ``resume_set`` deliberately includes
+        losers, so a backtrack can land on a previously-rejected design and
+        develop it; once that happens the node has been visited on the merits
+        and stops being a mere proposal.
+
+    A childless loser matches none of these and is excluded.
+    """
+    winners = {e.winner for e in tree.edges}
+    return sorted(
+        nid for nid in tree.nodes
+        if tree.node(nid).parent is None            # root
+        or nid in winners                           # chosen in a comparison
+        or tree.children(nid)                       # explored onward from
+    )
+
+
 def _best_so_far(model: Optional[PairwiseGP], tree: Tree) -> tuple:
-    """Argmax posterior mean over all tree nodes (fallback: current active)."""
+    """Argmax posterior mean over all *visited* nodes (fallback: active).
+
+    Restricted to ``_visited_nodes``. Ranging over every node let the incumbent
+    land on a design the designer had explicitly rejected — measured at 3 of 14
+    rounds on one SFR seed. Two things went wrong with that:
+
+      * the reported incumbent was a design nobody selected, and
+        ``simple_regret`` is computed from this value, so a run could be
+        credited for a point it turned down;
+      * a rejected proposal outranking its own winner contradicts the very
+        comparison that rejected it — the posterior is entitled to disagree
+        with an observation, but the *incumbent* is a report of what the run
+        has, not of what the model wishes it had.
+
+    This is also what the docstring above always claimed ("across ALL visited
+    nodes"); the implementation simply did not restrict.
+    """
     if model is None:
         return tree.node(tree.active).x
-    node_ids = sorted(tree.nodes.keys())
+    node_ids = _visited_nodes(tree)
+    if not node_ids:                                 # degenerate: root only
+        return tree.node(tree.active).x
     xs = torch.stack(
         [torch.tensor(tree.node(nid).x, dtype=torch.float64) for nid in node_ids],
         dim=0,
@@ -301,6 +373,15 @@ def run_branching_simulation(
     tree.add_node(center, None)
 
     model:           Optional[PairwiseGP]      = None
+    # The kernel the weights consult. Always a real one: it starts at the
+    # model's prior hyperparameters and is replaced by each successful fit, so
+    # round 0 takes the same code path as every other round and ``rho_hat``
+    # never sees a None. ``weight_kernel_source`` rides along so a run's
+    # provenance is readable from the log rather than inferred from the weights
+    # — "prior_bootstrap" and a topology-only ablation are different runs that
+    # used to produce identical numbers.
+    weight_kernel = prior_bootstrap_kernel(int(bounds.shape[-1]))
+    weight_kernel_source = "prior_bootstrap"
     log:             list[BranchingRoundRecord] = []
     proposal_center: Optional[Tensor]          = None
 
@@ -376,19 +457,42 @@ def run_branching_simulation(
 
         # ── GP REFIT ────────────────────────────────────────────────────────
         datapoints, comparisons = _tree_to_model_inputs(tree)
+        # Captured before the refit below can advance it: this names the kernel
+        # that produced *this* round's weights, not the one the next round will
+        # use. Recording it after the update would label every round "lagged"
+        # and hide the one round that was not.
+        kernel_source_used = weight_kernel_source
         w_vec: Optional[np.ndarray] = None
         if weight_fn is None:
             fitted = _fit_pairwise_gp(datapoints, comparisons, run_seed=seed, round_idx=r)
         else:
             # Weights read tree.d_topo (from tree.active, just set to the winner)
             # and x_B; tree.edges shares its row order with `comparisons`.
-            w_vec = weight_fn(tree.edges, tree.node(tree.active).x, tree)
+            # ``weight_kernel`` is still the *previous* round's fit here — it
+            # is reassigned below. That is deliberate: ExpProductWeight reads
+            # it for rho_hat under spatial_mode="kernel", and weighting with a
+            # fit the weights themselves produced would be circular. On round 0
+            # it is the prior bootstrap. Under the default spatial_mode="l1"
+            # the weights read no kernel at all, which removes that loop rather
+            # than lagging it; the argument is still passed so every arm takes
+            # the same code path and the ablation stays runnable.
+            w_vec = weight_fn(
+                tree.edges, tree.node(tree.active).x, tree, weight_kernel
+            )
             sigma = torch.as_tensor(sigma_from_weights(w_vec), dtype=torch.float64)
             fitted = fit_weighted_pairwise_gp(
                 datapoints, comparisons, sigma, run_seed=seed, round_idx=r
             )
         if fitted is not None:
             model = fitted
+            # A frozen snapshot of round t-1, not a live handle. ``fitted`` is
+            # also the acquisition model, and its ``covar_module`` keeps being
+            # the object that model computes with — aliasing it would make
+            # "lagged" mean "whatever that module happens to hold when the next
+            # round reads it". One deepcopy of a two-parameter module per round
+            # is free and closes the aliasing class outright.
+            weight_kernel = copy.deepcopy(fitted.covar_module)
+            weight_kernel_source = "lagged"
 
         # ── WEIGHT + JUMP DIAGNOSTICS ───────────────────────────────────────
         jumped = jump_target is not None
@@ -416,6 +520,11 @@ def run_branching_simulation(
             jumped=(jump_target is not None),
             jump_target=jump_target,
             phase=phase,
+            weight_spatial_mode=(
+                None if weight_fn is None
+                else getattr(weight_fn, "spatial_mode", None)
+            ),
+            weight_kernel_source=None if weight_fn is None else kernel_source_used,
         ))
 
     return tree, log

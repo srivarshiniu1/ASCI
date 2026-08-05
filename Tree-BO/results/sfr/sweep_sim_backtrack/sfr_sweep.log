@@ -1,0 +1,1774 @@
+==================================================================
+HYPERPARAMETERS
+==================================================================
+
+[loop]
+  n_rounds         = 28
+  warmup_rounds    = 5
+  trust_radius     = 0.25
+  noise_scale      = 0.1
+  n_seeds          = 20
+  seeds            = [3, 20, 37, 54, 71, 88, 105, 122, 139, 156, 173, 190, 207, 224, 241, 258, 275, 292, 309, 326]
+  flips            = [0.0, 1.0]
+  bounds           = [[0.0, 0.0], [1.0, 1.0]]
+  root             = [0.22499999999999998, 0.5]  (basin A centre)
+
+[branching]  BacktrackPolicy — max_n score(n) > tau * score(active)
+  tau              = 2.0
+  warm_rounds      = 3
+  forced_rounds    = 3
+  kg_m (KG arms)   = 3
+  bt_grid_per_axis = 64
+
+[arms]
+  chain          tau=inf   kg_m=0  weight=Uniform
+  branch-EI      tau=2.0   kg_m=0  weight=Uniform
+  weighted-EI    tau=2.0   kg_m=0  weight=ExpProduct
+  branch-KG      tau=2.0   kg_m=3  weight=Uniform
+  weighted-KG    tau=2.0   kg_m=3  weight=ExpProduct
+
+[weights]  ExpProductWeight  w = exp(-beta*d_topo) * exp(-||x_e - x_B||^2 / (2*ell^2))
+  beta             = 1.0
+  ell_trust        = 0.25
+
+[SFR latent]  (benchmark defaults, only flip is swept)
+  sep              = 1.1
+  basin_w          = 0.42
+  rho              = 0.8
+  k                = 3.0
+  g                = 1.0
+  ridge_axis       = 1
+  split_axis       = 0
+  split_value      = 0.5
+  center_A         = [0.22499999999999998, 0.5]
+  center_B         = [0.775, 0.5]
+
+[output]  out_dir = /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack
+==================================================================
+
+==================================================================
+flip = 0.0
+==================================================================
+  seed 01/20 (seed=3)
+      chain        regret=0.2861  jumps=0  first@-1  reachedB=1  t=14.7s
+      branch-EI    regret=0.0920  jumps=3  first@12  reachedB=1  t=20.6s
+      weighted-EI  regret=0.3845  jumps=3  first@8  reachedB=1  t=13.4s
+    --- per-round diagnostics  flip=0.0 seed=3 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.34,0.32]    2.91 True
+     1  warmup           B              -     4     0    0     nan     nan     nan   0    1.235        [0.37,0.35]   10.00 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0   22.986        [0.36,0.32]    4.19 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0   53.636        [0.39,0.34]    8.44 True
+     4  warmup           B              -    10     0    0     nan     nan     nan   0    3.087        [0.49,0.26]   10.00 True
+     5  free             B              -    12     0    0     nan     nan     nan   0    3.494        [0.47,0.32]   10.00 True
+     6  free             A              -    14     0    0     nan     nan     nan   0    2.661        [0.41,0.32]   10.00 True
+     7  free             A              -    16     0    0     nan     nan     nan   0    1.994        [0.35,0.33]   10.00 True
+     8  committed-warm   A      EI:23->24    18     0    0     nan     nan     nan   0    1.798        [0.42,0.36]   10.00 True
+     9  committed-warm   A              -    20     0    0     nan     nan     nan   0    1.515        [0.40,0.37]   10.00 True
+    10  committed-warm   A              -    22     0    0     nan     nan     nan   0    1.308        [0.38,0.36]   10.00 True
+    11  committed-forced A              -    24     0    0     nan     nan     nan   0    1.620        [0.35,0.36]   10.00 True
+    12  committed-forced A              -    26     0    0     nan     nan     nan   0    1.184        [0.34,0.35]   10.00 True
+    13  committed-forced A              -    28     0    0     nan     nan     nan   0    1.254        [0.32,0.33]   10.00 True
+    14  free             A              -    30     0    0     nan     nan     nan   0    1.864        [0.47,0.25]   10.00 True
+    15  committed-warm   A       EI:44->9    32    28    1   0.000   0.001   0.010  28  805.927        [0.34,0.32]   10.00 True
+    16  committed-warm   A              -    34    28    1   0.000   0.008   0.031  28  119.937        [0.25,0.40]   10.00 True
+    17  committed-warm   A              -    36    28    1   0.000   0.001   0.008  28  772.195        [0.25,0.41]   10.00 True
+    18  committed-forced A              -    38    28    1   0.000   0.001   0.004  28  996.988        [0.34,0.33]    0.10 True
+    19  committed-forced A              -    40    28    1   0.001   0.004   0.041  28  159.061        [0.33,0.34]    0.46 True
+    20  committed-forced A              -    42    28    1   0.006   0.034   0.092  28   21.227        [0.36,0.34]    0.88 True
+    21  free             A              -    44    28    1   0.026   0.101   0.246  14    8.513        [0.44,0.36]   10.00 True
+    22  committed-warm   B      EI:65->13    46    42    2   0.000   0.063   0.241  32   14.061        [0.33,0.36]   10.00 True
+    23  committed-warm   B              -    48    42    2   0.000   0.059   0.303  26   12.786        [0.35,0.36]   10.00 True
+    24  committed-warm   B              -    50    42    2   0.000   0.068   0.245  32   11.888        [0.37,0.35]   10.00 True
+    25  committed-forced B              -    52    42    2   0.000   0.012   0.127  38   45.084        [0.32,0.33]   10.00 True
+    26  committed-forced B              -    54    42    2   0.000   0.011   0.116  40   69.682        [0.30,0.29]   10.00 True
+    27  committed-forced B              -    56    42    2   0.000   0.031   0.138  32   16.975        [0.16,0.35]   10.00 True
+    round= 8 JUMP criterion=EI active_score=0.02163 target_ei=0.09218 runner_up_ei=0.04733 candidates=16
+    round=15 JUMP criterion=EI active_score=0.01899 target_ei=0.1023 runner_up_ei=0.08882 candidates=30
+    round=22 JUMP criterion=EI active_score=0.0124 target_ei=0.02783 runner_up_ei=0.02704 candidates=56
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip0/seed_0003/
+      branch-KG    regret=0.2861  jumps=3  first@12  reachedB=1  t=31.6s
+      weighted-KG  regret=0.0583  jumps=3  first@8  reachedB=1  t=31.8s
+  seed 02/20 (seed=20)
+      chain        regret=0.2861  jumps=0  first@-1  reachedB=1  t=15.1s
+      branch-EI    regret=0.4175  jumps=3  first@8  reachedB=1  t=15.9s
+      weighted-EI  regret=0.0996  jumps=3  first@8  reachedB=1  t=16.2s
+    --- per-round diagnostics  flip=0.0 seed=20 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.32,0.35]    8.26 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0    3.328        [0.38,0.32]    4.57 True
+     2  warmup           B              -     6     0    0     nan     nan     nan   0    2.801        [0.32,0.38]   10.00 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0    4.107        [0.40,0.34]   10.00 True
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    3.735        [0.30,0.41]   10.00 True
+     5  free             A              -    12     0    0     nan     nan     nan   0    1.587        [0.29,0.43]   10.00 True
+     6  free             A              -    14     0    0     nan     nan     nan   0    2.192        [0.30,0.43]   10.00 True
+     7  free             A              -    16     0    0     nan     nan     nan   0    3.905        [0.40,0.36]   10.00 True
+     8  committed-warm   A      EI:24->18    18    14    1   0.004   0.058   0.358  10   11.097        [0.32,0.36]   10.00 True
+     9  committed-warm   A              -    20    14    1   0.008   0.067   0.363   8    6.822        [0.28,0.35]   10.00 True
+    10  committed-warm   A              -    22    14    1   0.024   0.150   0.308   6    3.769        [0.26,0.39]   10.00 True
+    11  committed-forced A              -    24    14    1   0.014   0.157   0.284   4    3.612        [0.22,0.36]   10.00 True
+    12  committed-forced A              -    26    14    1   0.014   0.104   0.331   6    3.021        [0.19,0.35]   10.00 True
+    13  committed-forced A              -    28    14    1   0.010   0.113   0.331   6    2.091        [0.17,0.35]   10.00 True
+    14  free             A              -    30    14    1   0.013   0.071   0.353   8    1.425        [0.17,0.31]   10.00 True
+    15  committed-warm   B      EI:44->15    32    28    2   0.000   0.002   0.338  24  489.234        [0.35,0.33]   10.00 True
+    16  committed-warm   B              -    34    28    2   0.000   0.005   0.285  24  176.431        [0.31,0.29]   10.00 True
+    17  committed-warm   B              -    36    28    2   0.000   0.006   0.351  24  129.558        [0.32,0.15]   10.00 True
+    18  committed-forced B              -    38    28    2   0.000   0.007   0.357  24   81.904        [0.28,0.35]   10.00 True
+    19  committed-forced B              -    40    28    2   0.002   0.010   0.254  22   47.239        [0.43,0.32]   10.00 True
+    20  committed-forced B              -    42    28    2   0.003   0.027   0.274  20    9.864        [0.17,0.44]   10.00 True
+    21  free             B              -    44    28    2   0.001   0.005   0.283  26   53.424        [0.27,0.37]   10.00 True
+    22  committed-warm   A      EI:65->25    46    42    3   0.000   0.007   0.296  26  131.836        [0.21,0.24]   10.00 True
+    23  committed-warm   A              -    48    42    3   0.000   0.019   0.367  26   37.278        [0.15,0.25]   10.00 True
+    24  committed-warm   A              -    50    42    3   0.001   0.035   0.367  26   18.540        [0.15,0.25]   10.00 True
+    25  committed-forced A              -    52    42    3   0.000   0.023   0.361  26   19.481        [0.15,0.22]   10.00 True
+    26  committed-forced A              -    54    42    3   0.000   0.019   0.366  26    7.558        [0.15,0.22]   10.00 True
+    27  committed-forced A              -    56    42    3   0.000   0.023   0.366  26    5.646        [0.16,0.22]   10.00 True
+    round= 8 JUMP criterion=EI active_score=0.02693 target_ei=0.05807 runner_up_ei=0.05697 candidates=16
+    round=15 JUMP criterion=EI active_score=0.009984 target_ei=0.044 runner_up_ei=0.03618 candidates=32
+    round=22 JUMP criterion=EI active_score=0.01766 target_ei=0.07808 runner_up_ei=0.07537 candidates=54
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip0/seed_0020/
+      branch-KG    regret=0.0284  jumps=3  first@8  reachedB=1  t=27.8s
+      weighted-KG  regret=0.3281  jumps=3  first@8  reachedB=1  t=30.0s
+  seed 03/20 (seed=37)
+      chain        regret=0.0085  jumps=0  first@-1  reachedB=1  t=15.0s
+      branch-EI    regret=0.2861  jumps=2  first@10  reachedB=1  t=20.4s
+      weighted-EI  regret=0.0764  jumps=3  first@11  reachedB=1  t=18.4s
+    --- per-round diagnostics  flip=0.0 seed=37 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.34,0.32]    3.08 True
+     1  warmup           B              -     4     0    0     nan     nan     nan   0    1.243        [0.36,0.34]   10.00 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    8.005        [0.38,0.30]   10.00 True
+     3  warmup           B              -     8     0    0     nan     nan     nan   0    1.130        [0.38,0.31]   10.00 True
+     4  warmup           A              -    10     0    0     nan     nan     nan   0   10.875        [0.38,0.32]   10.00 True
+     5  free             A              -    12     0    0     nan     nan     nan   0    2.458        [0.48,0.24]   10.00 True
+     6  free             A              -    14     0    0     nan     nan     nan   0    4.001        [0.46,0.31]   10.00 True
+     7  free             A              -    16     0    0     nan     nan     nan   0    7.686        [0.38,0.38]   10.00 True
+     8  free             A              -    18     0    0     nan     nan     nan   0    8.208        [0.40,0.38]   10.00 True
+     9  free             A              -    20     0    0     nan     nan     nan   0    7.888        [0.42,0.36]   10.00 True
+    10  free             A              -    22     0    0     nan     nan     nan   0   12.377        [0.41,0.29]   10.00 True
+    11  committed-warm   A      EI:33->16    24    20    1   0.000   0.005   0.227  16  125.267        [0.41,0.28]   10.00 True
+    12  committed-warm   A              -    26    20    1   0.002   0.033   0.277  16   22.167        [0.44,0.29]   10.00 True
+    13  committed-warm   A              -    28    20    1   0.011   0.099   0.297  10    6.674        [0.41,0.33]   10.00 True
+    14  committed-forced A              -    30    20    1   0.038   0.109   0.304   8    6.000        [0.36,0.33]   10.00 True
+    15  committed-forced A              -    32    20    1   0.016   0.062   0.352  14    4.859        [0.37,0.25]   10.00 True
+    16  committed-forced A              -    34    20    1   0.006   0.062   0.313  14    4.633        [0.38,0.21]   10.00 True
+    17  free             A              -    36    20    1   0.009   0.047   0.349  14    3.319        [0.36,0.23]   10.00 True
+    18  committed-warm   A      EI:52->22    38    24    1   0.004   0.057   0.171  20   10.368        [0.47,0.38]   10.00 True
+    19  committed-warm   A              -    40    34    2   0.002   0.027   0.331  26   23.823        [0.07,0.41]   10.00 True
+    20  committed-warm   A              -    42    34    2   0.003   0.040   0.300  24   15.448        [0.38,0.33]   10.00 True
+    21  committed-forced A              -    44    34    2   0.001   0.022   0.308  26   22.327        [0.32,0.31]   10.00 True
+    22  committed-forced A              -    46    34    2   0.001   0.025   0.295  26   19.525        [0.38,0.30]   10.00 True
+    23  committed-forced A              -    48    34    2   0.001   0.021   0.363  28   18.766        [0.41,0.29]   10.00 True
+    24  free             A              -    50    34    2   0.002   0.030   0.353  26   17.076        [0.50,0.25]   10.00 True
+    25  committed-warm   B       EI:73->9    52    48    3   0.000   0.001   0.202  44  774.617        [0.35,0.33]   10.00 True
+    26  committed-warm   B              -    54    48    3   0.000   0.001   0.159  44  697.944        [0.21,0.39]   10.00 True
+    27  committed-warm   B              -    56    48    3   0.000   0.001   0.251  44  847.923        [0.23,0.39]   10.00 True
+    round=11 JUMP criterion=EI active_score=0.008979 target_ei=0.1118 runner_up_ei=0.1068 candidates=22
+    round=18 JUMP criterion=EI active_score=0.01256 target_ei=0.06476 runner_up_ei=0.06476 candidates=41
+    round=25 JUMP criterion=EI active_score=0.001193 target_ei=0.1563 runner_up_ei=0.1429 candidates=60
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip0/seed_0037/
+      branch-KG    regret=0.2861  jumps=3  first@10  reachedB=1  t=28.8s
+      weighted-KG  regret=0.2861  jumps=2  first@11  reachedB=1  t=33.9s
+  seed 04/20 (seed=54)
+      chain        regret=1.6616  jumps=0  first@-1  reachedB=1  t=10.1s
+      branch-EI    regret=0.2862  jumps=3  first@9  reachedB=1  t=15.7s
+      weighted-EI  regret=0.2625  jumps=2  first@10  reachedB=1  t=23.1s
+    --- per-round diagnostics  flip=0.0 seed=54 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.34]   10.00 True
+     1  warmup           B              -     4     0    0     nan     nan     nan   0   22.822        [0.33,0.34]    6.54 True
+     2  warmup           B              -     6     0    0     nan     nan     nan   0    1.241        [0.37,0.35]    8.57 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0    4.270        [0.41,0.32]   10.00 True
+     4  warmup           B              -    10     0    0     nan     nan     nan   0    1.778        [0.43,0.34]   10.00 True
+     5  free             B              -    12     0    0     nan     nan     nan   0    1.836        [0.43,0.35]   10.00 True
+     6  free             B              -    14     0    0     nan     nan     nan   0    2.240        [0.35,0.35]   10.00 True
+     7  free             B              -    16     0    0     nan     nan     nan   0    1.242        [0.32,0.36]   10.00 True
+     8  free             B              -    18     0    0     nan     nan     nan   0    1.227        [0.30,0.40]   10.00 True
+     9  free             B              -    20     0    0     nan     nan     nan   0    1.208        [0.25,0.40]   10.00 True
+    10  committed-warm   A       EI:30->5    22    18    1   0.000   0.003   0.247  16  291.498        [0.29,0.37]   10.00 True
+    11  committed-warm   A              -    24    18    1   0.000   0.000   0.078  18  879.629        [0.33,0.33]    0.10 True
+    12  committed-warm   A              -    26    18    1   0.000   0.000   0.044  18 1000.000        [0.36,0.31]    2.87 True
+    13  committed-forced A              -    28    18    1   0.000   0.001   0.089  18  324.774        [0.33,0.33]    0.10 True
+    14  committed-forced A              -    30    18    1   0.001   0.006   0.069  18   78.861        [0.37,0.36]   10.00 True
+    15  committed-forced A              -    32    18    1   0.003   0.011   0.048  18   86.673        [0.35,0.37]   10.00 True
+    16  free             A              -    34    18    1   0.004   0.010   0.041  18   99.003        [0.33,0.29]   10.00 True
+    17  free             A              -    36    18    1   0.028   0.088   0.192  12   13.261        [0.43,0.27]   10.00 True
+    18  free             A              -    38    18    1   0.015   0.039   0.103  16   25.705        [0.52,0.16]   10.00 True
+    19  free             A              -    40    18    1   0.004   0.011   0.038  18   78.786        [0.43,0.32]    7.52 True
+    20  committed-warm   B       EI:60->4    42    22    1   0.000   0.000   0.021  22   46.658        [0.42,0.35]   10.00 True
+    21  committed-warm   B              -    44    38    2   0.000   0.004   0.346  34  165.705        [0.42,0.28]   10.00 True
+    22  committed-warm   B              -    46    38    2   0.000   0.001   0.197  30   37.525        [0.44,0.32]   10.00 True
+    23  committed-forced B              -    48    38    2   0.000   0.009   0.332  24   11.398        [0.36,0.33]   10.00 True
+    24  committed-forced B              -    50    38    2   0.000   0.010   0.284  28   17.879        [0.44,0.26]   10.00 True
+    25  committed-forced B              -    52    38    2   0.000   0.006   0.299  30   12.464        [0.38,0.25]   10.00 True
+    26  free             B              -    54    38    2   0.000   0.003   0.258  30   13.041        [0.36,0.23]   10.00 True
+    27  free             B              -    56    38    2   0.000   0.003   0.240  30   16.175        [0.34,0.22]   10.00 True
+    round=10 JUMP criterion=EI active_score=0.02971 target_ei=0.07328 runner_up_ei=0.07182 candidates=20
+
+    =20 JUMP criterion=EI active_score=0.006131 target_ei=0.04853 runner_up_ei=0.04853 candidates=48
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip0/seed_0054/
+      branch-KG    regret=0.2861  jumps=3  first@9  reachedB=1  t=28.5s
+      weighted-KG  regret=0.2861  jumps=3  first@10  reachedB=1  t=35.1s
+  seed 05/20 (seed=71)
+      chain        regret=0.1204  jumps=0  first@-1  reachedB=1  t=14.1s
+      branch-EI    regret=0.2861  jumps=3  first@7  reachedB=1  t=11.2s
+      weighted-EI  regret=0.1685  jumps=3  first@8  reachedB=1  t=19.3s
+    --- per-round diagnostics  flip=0.0 seed=71 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.36]    5.00 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0    4.633        [0.38,0.32]   10.00 True
+     2  warmup           B              -     6     0    0     nan     nan     nan   0   17.500        [0.35,0.34]   10.00 True
+     3  warmup           B              -     8     0    0     nan     nan     nan   0    4.835        [0.37,0.35]   10.00 True
+     4  warmup           B              -    10     0    0     nan     nan     nan   0    1.291        [0.38,0.36]   10.00 True
+     5  free             B              -    12     0    0     nan     nan     nan   0    1.882        [0.38,0.41]   10.00 True
+     6  free             B              -    14     0    0     nan     nan     nan   0    1.913        [0.42,0.39]   10.00 True
+     7  free             B              -    16     0    0     nan     nan     nan   0    1.250        [0.41,0.35]   10.00 True
+     8  committed-warm   B       EI:24->9    18    14    1   0.001   0.022   0.062  14   36.568        [0.33,0.33]   10.00 True
+     9  committed-warm   B              -    20    14    1   0.010   0.021   0.080  14   27.031        [0.42,0.18]   10.00 True
+    10  committed-warm   B              -    22    14    1   0.033   0.078   0.186  10    8.720        [0.37,0.33]   10.00 True
+    11  committed-forced B              -    24    14    1   0.011   0.101   0.230   6    5.172        [0.37,0.24]   10.00 True
+    12  committed-forced B              -    26    14    1   0.017   0.060   0.168  12    5.943        [0.32,0.21]   10.00 True
+    13  committed-forced B              -    28    14    1   0.022   0.089   0.217   8    3.256        [0.29,0.23]   10.00 True
+    14  free             B              -    30    14    1   0.020   0.126   0.272   4    2.090        [0.26,0.26]   10.00 True
+    15  committed-warm   A       EI:44->6    32    28    2   0.000   0.004   0.020  28  164.343        [0.35,0.32]   10.00 True
+    16  committed-warm   A              -    34    28    2   0.001   0.012   0.042  28   77.225        [0.41,0.29]   10.00 True
+    17  committed-warm   A              -    36    28    2   0.000   0.007   0.024  28   90.856        [0.37,0.23]   10.00 True
+    18  committed-forced A              -    38    28    2   0.004   0.030   0.102  26   24.740        [0.35,0.26]   10.00 True
+    19  committed-forced A              -    40    28    2   0.001   0.018   0.057  28   41.612        [0.35,0.22]   10.00 True
+    20  committed-forced A              -    42    28    2   0.000   0.005   0.062  28   89.834        [0.15,0.39]   10.00 True
+    21  free             A              -    44    28    2   0.000   0.001   0.016  28  454.076        [0.27,0.36]   10.00 True
+    22  free             A              -    46    28    2   0.000   0.000   0.005  28 1000.000        [0.37,0.35]   10.00 True
+    23  free             A              -    48    28    2   0.000   0.000   0.006  28  673.720        [0.33,0.27]   10.00 True
+    24  committed-warm   B       EI:72->9    50    32    2   0.000   0.016   0.152  30   22.030        [0.27,0.24]   10.00 True
+    25  committed-warm   B              -    52    46    3   0.001   0.027   0.336  34   37.196        [0.34,0.19]   10.00 True
+    26  committed-warm   B              -    54    46    3   0.000   0.014   0.347  32   51.702        [0.31,0.18]   10.00 True
+    27  committed-forced B              -    56    46    3   0.000   0.038   0.361  32   16.693        [0.30,0.18]   10.00 True
+    round= 8 JUMP criterion=EI active_score=0.02112 target_ei=0.1173 runner_up_ei=0.08566 candidates=16
+    round=15 JUMP criterion=EI active_score=0.01084 target_ei=0.04945 runner_up_ei=0.04727 candidates=35
+    round=24 JUMP criterion=EI active_score=0.009805 target_ei=0.08059 runner_up_ei=0.08059 candidates=61
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip0/seed_0071/
+      branch-KG    regret=0.0424  jumps=3  first@7  reachedB=1  t=25.9s
+      weighted-KG  regret=0.0248  jumps=3  first@8  reachedB=1  t=27.2s
+  seed 06/20 (seed=88)
+      chain        regret=0.0325  jumps=0  first@-1  reachedB=1  t=12.4s
+      branch-EI    regret=0.3630  jumps=3  first@7  reachedB=1  t=14.0s
+      weighted-EI  regret=0.3456  jumps=3  first@7  reachedB=1  t=11.3s
+    --- per-round diagnostics  flip=0.0 seed=88 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.34,0.33]    8.79 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0    4.267        [0.32,0.34]    1.03 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    1.126        [0.35,0.35]    4.79 True
+     3  warmup           B              -     8     0    0     nan     nan     nan   0   46.663        [0.34,0.33]    3.44 True
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    3.719        [0.41,0.25]   10.00 True
+     5  free             A              -    12     0    0     nan     nan     nan   0    1.774        [0.35,0.29]    4.63 True
+     6  free             A              -    14     0    0     nan     nan     nan   0    1.284        [0.37,0.21]    6.18 True
+     7  committed-warm   B      EI:19->11    16    12    1   0.028   0.158   0.345   4    5.316        [0.41,0.22]   10.00 True
+     8  committed-warm   B              -    18    12    1   0.109   0.231   0.351   0    4.326        [0.23,0.29]   10.00 True
+     9  committed-warm   B              -    20    12    1   0.067   0.162   0.273   2    4.975        [0.36,0.27]   10.00 True
+    10  committed-forced B              -    22    12    1   0.008   0.052   0.095  12   10.531        [0.38,0.25]   10.00 True
+    11  committed-forced B              -    24    12    1   0.030   0.102   0.198   4    3.547        [0.44,0.20]   10.00 True
+    12  committed-forced B              -    26    12    1   0.031   0.091   0.201   6    1.924        [0.47,0.20]   10.00 True
+    13  free             B              -    28    12    1   0.011   0.042   0.127   8    1.997        [0.44,0.20]   10.00 True
+    14  committed-warm   A      EI:40->21    30    20    1   0.002   0.027   0.120  16   23.211        [0.34,0.23]   10.00 True
+    15  committed-warm   A              -    32    20    1   0.015   0.077   0.257  10    9.397        [0.44,0.10]   10.00 True
+    16  committed-warm   A              -    34    20    1   0.008   0.036   0.272  18   21.024        [0.34,0.33]    0.10 True
+    17  committed-forced A              -    36    20    1   0.009   0.026   0.311  18   24.765        [0.40,0.33]    4.86 True
+    18  committed-forced A              -    38    20    1   0.008   0.029   0.286  18   21.021        [0.38,0.33]    5.87 True
+    19  committed-forced A              -    40    20    1   0.005   0.047   0.147  14    7.787        [0.37,0.08]   10.00 True
+    20  free             A              -    42    20    1   0.000   0.007   0.120  18   15.211        [0.38,0.28]    6.92 True
+    21  committed-warm   B      EI:62->42    44    26    1   0.001   0.021   0.243  22    8.194        [0.51,0.18]   10.00 True
+    22  committed-warm   B              -    46    26    1   0.007   0.078   0.247  14    5.659        [0.50,0.16]   10.00 True
+    23  committed-warm   B              -    48    26    1   0.021   0.133   0.357  10    5.129        [0.27,0.41]   10.00 True
+    24  committed-forced B              -    50    26    1   0.004   0.084   0.337  14   10.077        [0.31,0.38]   10.00 True
+    25  committed-forced B              -    52    26    1   0.002   0.027   0.263  16   11.828        [0.34,0.38]   10.00 True
+    26  committed-forced B              -    54    26    1   0.000   0.003   0.082  26   33.256        [0.45,0.33]   10.00 True
+    27  free             B              -    56    26    1   0.000   0.005   0.090  26   19.320        [0.34,0.34]    0.10 True
+    round= 7 JUMP criterion=EI active_score=0.03848 target_ei=0.08205 runner_up_ei=0.06539 candidates=14
+    round=14 JUMP criterion=EI active_score=0.01807 target_ei=0.06348 runner_up_ei=0.0616 candidates=31
+    round=21 JUMP criterion=EI active_score=0.03635 target_ei=0.1044 runner_up_ei=0.09408 candidates=49
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip0/seed_0088/
+      branch-KG    regret=0.2861  jumps=3  first@7  reachedB=1  t=40.2s
+      weighted-KG  regret=0.0547  jumps=3  first@7  reachedB=1  t=28.6s
+  seed 07/20 (seed=105)
+      chain        regret=0.2983  jumps=0  first@-1  reachedB=1  t=9.6s
+      branch-EI    regret=0.3332  jumps=3  first@8  reachedB=1  t=14.0s
+      weighted-EI  regret=0.3308  jumps=3  first@7  reachedB=1  t=14.6s
+    --- per-round diagnostics  flip=0.0 seed=105 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.33]    0.10 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0   71.380        [0.34,0.34]   10.00 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    1.302        [0.37,0.34]   10.00 True
+     3  warmup           B              -     8     0    0     nan     nan     nan   0   53.689        [0.33,0.33]    0.10 True
+     4  warmup           B              -    10     0    0     nan     nan     nan   0    1.425        [0.33,0.35]    1.54 True
+     5  free             B              -    12     0    0     nan     nan     nan   0    3.525        [0.30,0.43]    9.61 True
+     6  free             B              -    14     0    0     nan     nan     nan   0    2.662        [0.31,0.38]    7.07 True
+     7  committed-warm   A       EI:21->8    16    12    1   0.007   0.028   0.126  10   21.614        [0.38,0.33]   10.00 True
+     8  committed-warm   A              -    18    12    1   0.002   0.007   0.313  10  123.802        [0.39,0.33]   10.00 True
+     9  committed-warm   A              -    20    12    1   0.001   0.003   0.337  10  123.468        [0.40,0.30]   10.00 True
+    10  committed-forced A              -    22    12    1   0.001   0.003   0.311  10    6.745        [0.33,0.34]   10.00 True
+    11  committed-forced A              -    24    12    1   0.001   0.006   0.154  10   12.347        [0.25,0.37]   10.00 True
+    12  committed-forced A              -    26    12    1   0.003   0.028   0.109  10    9.149        [0.41,0.33]   10.00 True
+    13  free             A              -    28    12    1   0.006   0.050   0.107  10    9.472        [0.43,0.31]   10.00 True
+    14  free             A              -    30    12    1   0.004   0.022   0.170  10    3.658        [0.41,0.33]   10.00 True
+    15  free             A              -    32    12    1   0.002   0.009   0.213  10    2.898        [0.40,0.31]   10.00 True
+    16  committed-warm   B      EI:47->14    34    30    2   0.000   0.000   0.035  30 1000.000        [0.33,0.33]    0.10 True
+    17  committed-warm   B              -    36    30    2   0.000   0.000   0.095  30  860.822        [0.35,0.36]   10.00 True
+    18  committed-warm   B              -    38    30    2   0.000   0.000   0.066  30 1000.000        [0.35,0.34]   10.00 True
+    19  committed-forced B              -    40    30    2   0.000   0.002   0.121  28  113.321        [0.42,0.29]   10.00 True
+    20  committed-forced B              -    42    30    2   0.002   0.010   0.158  26   18.895        [0.41,0.30]   10.00 True
+    21  committed-forced B              -    44    30    2   0.002   0.009   0.105  28   22.864        [0.41,0.24]   10.00 True
+    22  free             B              -    46    30    2   0.001   0.005   0.111  28   22.806        [0.34,0.24]   10.00 True
+    23  committed-warm   A      EI:67->30    48    44    3   0.000   0.003   0.288  38  202.544        [0.37,0.31]   10.00 True
+    24  committed-warm   A              -    50    44    3   0.000   0.004   0.330  36   56.026        [0.36,0.31]   10.00 True
+    25  committed-warm   A              -    52    44    3   0.000   0.011   0.333  26    9.696        [0.34,0.34]   10.00 True
+    26  committed-forced A              -    54    44    3   0.000   0.001   0.352  28   11.216        [0.32,0.35]   10.00 True
+    27  committed-forced A              -    56    44    3   0.000   0.000   0.345  30   10.484        [0.37,0.31]   10.00 True
+    round= 7 JUMP criterion=EI active_score=0.01651 target_ei=0.09156 runner_up_ei=0.08204 candidates=14
+    round=16 JUMP criterion=EI active_score=0.01058 target_ei=0.03237 runner_up_ei=0.02535 candidates=36
+    round=23 JUMP criterion=EI active_score=0.01229 target_ei=0.05246 runner_up_ei=0.04305 candidates=57
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip0/seed_0105/
+      branch-KG    regret=0.2861  jumps=3  first@8  reachedB=1  t=26.3s
+      weighted-KG  regret=0.2861  jumps=3  first@7  reachedB=1  t=27.9s
+  seed 08/20 (seed=122)
+      chain        regret=0.3474  jumps=0  first@-1  reachedB=1  t=12.3s
+      branch-EI    regret=0.2861  jumps=3  first@7  reachedB=1  t=12.3s
+      weighted-EI  regret=0.2942  jumps=1  first@23  reachedB=1  t=30.1s
+    --- per-round diagnostics  flip=0.0 seed=122 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.33]   10.00 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0    3.827        [0.39,0.29]   10.00 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    1.077        [0.37,0.32]   10.00 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0    1.593        [0.38,0.35]   10.00 True
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    2.043        [0.36,0.37]   10.00 True
+     5  free             A              -    12     0    0     nan     nan     nan   0    2.633        [0.39,0.39]   10.00 True
+     6  free             A              -    14     0    0     nan     nan     nan   0    1.649        [0.38,0.39]   10.00 True
+     7  free             A              -    16     0    0     nan     nan     nan   0    3.904        [0.41,0.36]   10.00 True
+     8  free             A              -    18     0    0     nan     nan     nan   0    1.679        [0.42,0.36]   10.00 True
+     9  free             A              -    20     0    0     nan     nan     nan   0    1.215        [0.48,0.36]   10.00 True
+    10  free             A              -    22     0    0     nan     nan     nan   0    1.552        [0.43,0.32]   10.00 True
+    11  free             A              -    24     0    0     nan     nan     nan   0    1.358        [0.43,0.32]   10.00 True
+    12  free             A              -    26     0    0     nan     nan     nan   0    1.300        [0.47,0.31]   10.00 True
+    13  free             A              -    28     0    0     nan     nan     nan   0    1.187        [0.47,0.30]   10.00 True
+    14  free             A              -    30     0    0     nan     nan     nan   0    1.261        [0.43,0.30]   10.00 True
+    15  free             A              -    32     0    0     nan     nan     nan   0    1.161        [0.41,0.25]   10.00 True
+    16  free             A              -    34     0    0     nan     nan     nan   0    1.261        [0.40,0.29]   10.00 True
+    17  free             A              -    36     0    0     nan     nan     nan   0    1.118        [0.43,0.30]   10.00 True
+    18  free             A              -    38     0    0     nan     nan     nan   0    1.207        [0.40,0.28]   10.00 True
+    19  free             A              -    40     0    0     nan     nan     nan   0    1.227        [0.41,0.29]    9.99 True
+    20  free             A              -    42     0    0     nan     nan     nan   0    1.223        [0.41,0.29]   10.00 True
+    21  free             A              -    44     0    0     nan     nan     nan   0    1.116        [0.41,0.29]   10.00 True
+    22  free             A              -    46     0    0     nan     nan     nan   0    1.221        [0.50,0.24]   10.00 True
+    23  committed-warm   A      EI:68->33    48    44    1   0.034   0.337   0.367   4    2.969        [0.35,0.15]   10.00 True
+    24  committed-warm   A              -    50    44    1   0.025   0.244   0.362   2    3.954        [0.24,0.15]   10.00 True
+    25  committed-warm   A              -    52    44    1   0.016   0.101   0.357  20    8.300        [0.20,0.29]   10.00 True
+    26  committed-forced A              -    54    44    1   0.011   0.025   0.293  40   34.604        [0.15,0.44]   10.00 True
+    27  committed-forced A              -    56    44    1   0.067   0.132   0.349  14    6.437        [0.11,0.20]    7.37 True
+    round=23 JUMP criterion=EI active_score=0.1508 target_ei=0.3254 runner_up_ei=0.3254 candidates=46
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip0/seed_0122/
+      branch-KG    regret=0.0659  jumps=3  first@7  reachedB=1  t=27.4s
+      weighted-KG  regret=0.3001  jumps=1  first@23  reachedB=1  t=36.8s
+  seed 09/20 (seed=139)
+      chain        regret=0.2861  jumps=0  first@-1  reachedB=1  t=10.5s
+      branch-EI    regret=0.1319  jumps=3  first@6  reachedB=1  t=17.3s
+      weighted-EI  regret=0.3178  jumps=3  first@8  reachedB=1  t=19.3s
+    --- per-round diagnostics  flip=0.0 seed=139 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           A              -     2     0    0     nan     nan     nan   0    1.000        [0.34,0.33]    3.61 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0    1.068        [0.36,0.31]    6.30 True
+     2  warmup           B              -     6     0    0     nan     nan     nan   0   28.366        [0.33,0.33]   10.00 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0    1.464        [0.36,0.38]    7.78 True
+     4  warmup           B              -    10     0    0     nan     nan     nan   0   23.783        [0.32,0.29]   10.00 True
+     5  free             B              -    12     0    0     nan     nan     nan   0   13.395        [0.27,0.38]   10.00 True
+     6  free             B              -    14     0    0     nan     nan     nan   0    8.486        [0.33,0.37]   10.00 True
+     7  free             B              -    16     0    0     nan     nan     nan   0    3.897        [0.42,0.32]   10.00 True
+     8  committed-warm   A       EI:24->5    18    14    1   0.002   0.006   0.339  10   18.703        [0.37,0.32]   10.00 True
+     9  committed-warm   A              -    20    14    1   0.003   0.008   0.360  10    8.517        [0.33,0.30]   10.00 True
+    10  committed-warm   A              -    22    14    1   0.005   0.015   0.367   8    3.547        [0.31,0.30]   10.00 True
+    11  committed-forced A              -    24    14    1   0.013   0.081   0.279   8    3.767        [0.32,0.25]   10.00 True
+    12  committed-forced A              -    26    14    1   0.003   0.011   0.360  10    2.777        [0.30,0.34]   10.00 True
+    13  committed-forced A              -    28    14    1   0.010   0.023   0.340   8    2.150        [0.33,0.33]   10.00 True
+    14  free             A              -    30    14    1   0.001   0.004   0.319  10    3.137        [0.27,0.25]   10.00 True
+    15  free             A              -    32    14    1   0.001   0.009   0.244  12    5.384        [0.22,0.37]   10.00 True
+    16  free             A              -    34    14    1   0.004   0.040   0.174  12    6.166        [0.25,0.39]   10.00 True
+    17  committed-warm   B      EI:51->13    36    32    2   0.000   0.002   0.312  28  423.818        [0.33,0.33]   10.00 True
+    18  committed-warm   B              -    38    32    2   0.002   0.012   0.287  26   62.010        [0.34,0.30]   10.00 True
+    19  committed-warm   B              -    40    32    2   0.003   0.012   0.342  28   30.210        [0.37,0.22]   10.00 True
+    20  committed-forced B              -    42    32    2   0.004   0.018   0.311  28   25.228        [0.35,0.23]   10.00 True
+    21  committed-forced B              -    44    32    2   0.005   0.023   0.274  24   20.397        [0.30,0.25]   10.00 True
+    22  committed-forced B              -    46    32    2   0.002   0.013   0.318  28   31.416        [0.26,0.25]   10.00 True
+    23  free             B              -    48    32    2   0.003   0.016   0.313  28   18.689        [0.25,0.24]   10.00 True
+    24  committed-warm   A      EI:70->49    50    28    2   0.000   0.003   0.120  26   48.313        [0.30,0.34]   10.00 True
+    25  committed-warm   A              -    52    28    2   0.000   0.002   0.181  26   20.030        [0.27,0.36]   10.00 True
+    26  committed-warm   A              -    54    28    2   0.000   0.004   0.121  26   33.222        [0.31,0.32]   10.00 True
+    27  committed-forced A              -    56    28    2   0.001   0.014   0.301  24    4.523        [0.28,0.37]   10.00 True
+    round= 8 JUMP criterion=EI active_score=0.09778 target_ei=0.213 runner_up_ei=0.1031 candidates=16
+    round=17 JUMP criterion=EI active_score=0.01829 target_ei=0.06606 runner_up_ei=0.04662 candidates=40
+    round=24 JUMP criterion=EI active_score=0.008066 target_ei=0.07088 runner_up_ei=0.06988 candidates=60
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip0/seed_0139/
+      branch-KG    regret=0.0691  jumps=3  first@6  reachedB=1  t=29.9s
+      weighted-KG  regret=0.1146  jumps=3  first@8  reachedB=1  t=31.3s
+  seed 10/20 (seed=156)
+      chain        regret=0.3023  jumps=0  first@-1  reachedB=1  t=13.3s
+      branch-EI    regret=0.2863  jumps=4  first@5  reachedB=1  t=12.6s
+      weighted-EI  regret=0.3564  jumps=4  first@5  reachedB=1  t=16.2s
+    --- per-round diagnostics  flip=0.0 seed=156 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           A              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.33]   10.00 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0    1.597        [0.35,0.32]    0.83 True
+     2  warmup           B              -     6     0    0     nan     nan     nan   0    3.373        [0.35,0.35]   10.00 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0    1.706        [0.42,0.33]   10.00 True
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    5.594        [0.40,0.38]   10.00 True
+     5  committed-warm   B       EI:14->5    12     8    1   0.003   0.063   0.189   4   26.085        [0.34,0.36]   10.00 True
+     6  committed-warm   B              -    14     8    1   0.024   0.096   0.360   4    7.985        [0.30,0.34]   10.00 True
+     7  committed-warm   B              -    16     8    1   0.012   0.094   0.300   4    5.310        [0.17,0.35]   10.00 True
+     8  committed-forced B              -    18     8    1   0.023   0.048   0.337   6    2.982        [0.13,0.38]   10.00 True
+     9  committed-forced B              -    20     8    1   0.039   0.050   0.301   6    4.067        [0.12,0.41]   10.00 True
+    10  committed-forced B              -    22     8    1   0.055   0.061   0.278   6    3.594        [0.14,0.37]   10.00 True
+    11  free             B              -    24     8    1   0.049   0.097   0.352   4    2.151        [0.14,0.35]   10.00 True
+    12  committed-warm   A      EI:34->13    26    16    1   0.002   0.027   0.086  16   18.790        [0.43,0.32]   10.00 True
+    13  committed-warm   A              -    28    16    1   0.001   0.022   0.052  16   24.230        [0.30,0.34]   10.00 True
+    14  committed-warm   A              -    30    16    1   0.002   0.013   0.063  16   26.903        [0.33,0.37]   10.00 True
+    15  committed-forced A              -    32    16    1   0.006   0.021   0.140  14   11.382        [0.32,0.40]   10.00 True
+    16  committed-forced A              -    34    16    1   0.013   0.028   0.277  14   12.375        [0.38,0.39]   10.00 True
+    17  committed-forced A              -    36    16    1   0.029   0.078   0.354  12    8.812        [0.46,0.35]   10.00 True
+    18  free             A              -    38    16    1   0.005   0.013   0.207  14   19.810        [0.33,0.41]   10.00 True
+    19  committed-warm   B       EI:56->9    40    36    2   0.000   0.010   0.079  36   70.046        [0.30,0.36]   10.00 True
+    20  committed-warm   B              -    42    36    2   0.001   0.025   0.126  30   39.365        [0.32,0.32]   10.00 True
+    21  committed-warm   B              -    44    36    2   0.004   0.034   0.135  26   22.787        [0.14,0.37]   10.00 True
+    22  committed-forced B              -    46    36    2   0.007   0.046   0.133  26   14.559        [0.13,0.33]   10.00 True
+    23  committed-forced B              -    48    36    2   0.004   0.047   0.134  28   15.889        [0.13,0.33]   10.00 True
+    24  committed-forced B              -    50    36    2   0.005   0.053   0.134  26   13.447        [0.12,0.34]   10.00 True
+    25  free             B              -    52    36    2   0.003   0.042   0.132  28   13.558        [0.11,0.36]   10.00 True
+    26  committed-warm   A      EI:76->37    54    50    3   0.000   0.024   0.329  40   38.715        [0.36,0.29]   10.00 True
+    27  committed-warm   A              -    56    50    3   0.001   0.022   0.354  38   39.811        [0.24,0.35]   10.00 True
+    round= 5 JUMP criterion=EI active_score=0.08904 target_ei=0.1932 runner_up_ei=0.1738 candidates=10
+    round=12 JUMP criterion=EI active_score=0.01743 target_ei=0.08714 runner_up_ei=0.08467 candidates=27
+    round=19 JUMP criterion=EI active_score=0.01744 target_ei=0.05686 runner_up_ei=0.04386 candidates=45
+    round=26 JUMP criterion=EI active_score=0.01153 target_ei=0.05199 runner_up_ei=0.05199 candidates=68
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip0/seed_0156/
+      branch-KG    regret=0.2861  jumps=4  first@5  reachedB=1  t=36.1s
+      weighted-KG  regret=0.3135  jumps=4  first@5  reachedB=1  t=38.0s
+  seed 11/20 (seed=173)
+      chain        regret=0.3126  jumps=0  first@-1  reachedB=1  t=13.1s
+      branch-EI    regret=0.2949  jumps=3  first@8  reachedB=1  t=12.4s
+      weighted-EI  regret=0.7883  jumps=3  first@9  reachedB=1  t=14.8s
+    --- per-round diagnostics  flip=0.0 seed=173 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.33]    3.91 True
+     1  warmup           B              -     4     0    0     nan     nan     nan   0    1.149        [0.36,0.36]   10.00 True
+     2  warmup           B              -     6     0    0     nan     nan     nan   0    3.900        [0.39,0.34]   10.00 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0   24.807        [0.32,0.33]    1.03 True
+     4  warmup           B              -    10     0    0     nan     nan     nan   0    2.243        [0.45,0.27]   10.00 True
+     5  free             B              -    12     0    0     nan     nan     nan   0    1.660        [0.46,0.31]   10.00 True
+     6  free             B              -    14     0    0     nan     nan     nan   0    2.102        [0.43,0.34]   10.00 True
+     7  free             B              -    16     0    0     nan     nan     nan   0    1.413        [0.44,0.29]   10.00 True
+     8  free             B              -    18     0    0     nan     nan     nan   0    2.065        [0.40,0.27]   10.00 True
+     9  committed-warm   A      EI:27->10    20    16    1   0.010   0.051   0.284  10   12.529        [0.38,0.28]   10.00 True
+    10  committed-warm   A              -    22    16    1   0.006   0.055   0.301  10    9.652        [0.34,0.33]   10.00 True
+    11  committed-warm   A              -    24    16    1   0.004   0.033   0.254  14   11.553        [0.29,0.32]   10.00 True
+    12  committed-forced A              -    26    16    1   0.000   0.003   0.065  16   86.511        [0.35,0.25]   10.00 True
+    13  committed-forced A              -    28    16    1   0.000   0.000   0.014  16  308.108        [0.43,0.27]    8.25 True
+    14  committed-forced A              -    30    16    1   0.000   0.006   0.108  14    9.241        [0.47,0.24]   10.00 True
+    15  free             A              -    32    16    1   0.000   0.001   0.036  16   18.514        [0.47,0.20]    9.00 True
+    16  committed-warm   B       EI:48->3    34    30    2   0.000   0.003   0.072  30  344.052        [0.36,0.31]   10.00 True
+    17  committed-warm   B              -    36    30    2   0.000   0.007   0.119  28   85.179        [0.42,0.28]   10.00 True
+    18  committed-warm   B              -    38    30    2   0.000   0.026   0.215  26   25.040        [0.44,0.29]   10.00 True
+    19  committed-forced B              -    40    30    2   0.000   0.048   0.283  22   13.343        [0.37,0.31]   10.00 True
+    20  committed-forced B              -    42    30    2   0.000   0.027   0.294  26   14.285        [0.35,0.27]   10.00 True
+    21  committed-forced B              -    44    30    2   0.001   0.045   0.237  22    9.916        [0.44,0.25]   10.00 True
+    22  free             B              -    46    30    2   0.001   0.036   0.195  22    8.762        [0.34,0.27]   10.00 True
+    23  committed-warm   A       EI:67->5    48    44    2   0.000   0.006   0.254  42  154.946        [0.34,0.31]   10.00 True
+    24  committed-warm   A              -    50    44    2   0.001   0.014   0.258  42   65.464        [0.38,0.26]   10.00 True
+    25  committed-warm   A              -    52    44    2   0.000   0.002   0.197  42  496.789        [0.37,0.24]   10.00 True
+    26  committed-forced A              -    54    44    2   0.000   0.007   0.316  42  140.713        [0.29,0.24]   10.00 True
+    27  committed-forced A              -    56    44    2   0.000   0.007   0.295  42   91.664        [0.23,0.30]   10.00 True
+    round= 9 JUMP criterion=EI active_score=0.02884 target_ei=0.06784 runner_up_ei=0.04724 candidates=18
+    round=16 JUMP criterion=EI active_score=0.003343 target_ei=0.1192 runner_up_ei=0.102 candidates=37
+    round=23 JUMP criterion=EI active_score=0.00863 target_ei=0.02223 runner_up_ei=0.02223 candidates=61
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip0/seed_0173/
+      branch-KG    regret=0.3302  jumps=3  first@8  reachedB=1  t=29.1s
+      weighted-KG  regret=0.0824  jumps=3  first@9  reachedB=1  t=43.4s
+  seed 12/20 (seed=190)
+      chain        regret=0.2861  jumps=0  first@-1  reachedB=1  t=11.0s
+      branch-EI    regret=0.2861  jumps=3  first@6  reachedB=1  t=13.4s
+      weighted-EI  regret=0.3085  jumps=3  first@11  reachedB=1  t=20.7s
+    --- per-round diagnostics  flip=0.0 seed=190 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.34]    7.96 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0    5.544        [0.37,0.30]    6.58 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    3.194        [0.36,0.34]   10.00 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0    1.495        [0.33,0.34]    8.84 True
+     4  warmup           B              -    10     0    0     nan     nan     nan   0    7.361        [0.32,0.32]   10.00 True
+     5  free             B              -    12     0    0     nan     nan     nan   0   12.151        [0.37,0.30]   10.00 True
+     6  free             B              -    14     0    0     nan     nan     nan   0    2.908        [0.35,0.37]   10.00 True
+     7  free             B              -    16     0    0     nan     nan     nan   0    3.503        [0.43,0.35]   10.00 True
+     8  free             B              -    18     0    0     nan     nan     nan   0    6.739        [0.18,0.39]   10.00 True
+     9  free             B              -    20     0    0     nan     nan     nan   0    9.697        [0.26,0.33]   10.00 True
+    10  free             B              -    22     0    0     nan     nan     nan   0    3.222        [0.16,0.39]   10.00 True
+    11  committed-warm   B      EI:31->26    24    20    1   0.002   0.050   0.353  12   10.662        [0.17,0.37]   10.00 True
+    12  committed-warm   B              -    26    20    1   0.001   0.027   0.289  12    7.445        [0.33,0.37]   10.00 True
+    13  committed-warm   B              -    28    20    1   0.005   0.072   0.352  12    3.592        [0.31,0.36]   10.00 True
+    14  committed-forced B              -    30    20    1   0.032   0.106   0.345  10    3.295        [0.13,0.42]   10.00 True
+    15  committed-forced B              -    32    20    1   0.032   0.161   0.354   6    5.765        [0.11,0.43]   10.00 True
+    16  committed-forced B              -    34    20    1   0.008   0.105   0.336  10   11.600        [0.16,0.39]   10.00 True
+    17  free             B              -    36    20    1   0.025   0.102   0.315  10    3.575        [0.10,0.44]   10.00 True
+    18  free             B              -    38    20    1   0.034   0.109   0.321   8    3.220        [0.10,0.42]   10.00 True
+    19  free             B              -    40    20    1   0.027   0.150   0.356   8    4.765        [0.10,0.38]   10.00 True
+    20  committed-warm   B       EI:59->4    42    38    2   0.031   0.103   0.352  16    9.251        [0.15,0.32]   10.00 True
+    21  committed-warm   B              -    44    38    2   0.009   0.117   0.366  16    8.457        [0.15,0.37]   10.00 True
+    22  committed-warm   B              -    46    38    2   0.016   0.110   0.344  18    8.832        [0.10,0.37]   10.00 True
+    23  committed-forced B              -    48    38    2   0.024   0.108   0.314  16    7.944        [0.08,0.38]   10.00 True
+    24  committed-forced B              -    50    38    2   0.011   0.100   0.361  18    9.714        [0.10,0.38]   10.00 True
+    25  committed-forced B              -    52    38    2   0.001   0.034   0.238  32   17.440        [0.29,0.34]   10.00 True
+    26  free             B              -    54    38    2   0.000   0.021   0.162  32   26.865        [0.29,0.33]   10.00 True
+    27  committed-warm   A       EI:79->5    56    38    1   0.003   0.015   0.127  36   55.049        [0.33,0.40]   10.00 True
+    round=11 JUMP criterion=EI active_score=0.03004 target_ei=0.09085 runner_up_ei=0.09085 candidates=22
+    round=20 JUMP criterion=EI active_score=0.01039 target_ei=0.03355 runner_up_ei=0.03355 candidates=42
+    round=27 JUMP criterion=EI active_score=0.01633 target_ei=0.05433 runner_up_ei=0.0376 candidates=72
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip0/seed_0190/
+      branch-KG    regret=0.2861  jumps=3  first@6  reachedB=1  t=32.1s
+      weighted-KG  regret=0.4011  jumps=3  first@11  reachedB=1  t=31.5s
+  seed 13/20 (seed=207)
+      chain        regret=0.0091  jumps=0  first@-1  reachedB=1  t=13.3s
+      branch-EI    regret=0.2861  jumps=3  first@9  reachedB=1  t=15.2s
+      weighted-EI  regret=0.2861  jumps=3  first@10  reachedB=1  t=20.8s
+    --- per-round diagnostics  flip=0.0 seed=207 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           A              -     2     0    0     nan     nan     nan   0    1.000        [0.34,0.32]    2.92 True
+     1  warmup           B              -     4     0    0     nan     nan     nan   0   77.631        [0.34,0.33]    3.24 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    1.091        [0.37,0.33]    9.21 True
+     3  warmup           B              -     8     0    0     nan     nan     nan   0   24.401        [0.33,0.33]    0.10 True
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    1.085        [0.35,0.35]    8.97 True
+     5  free             A              -    12     0    0     nan     nan     nan   0    1.682        [0.35,0.39]   10.00 True
+     6  free             A              -    14     0    0     nan     nan     nan   0    3.487        [0.39,0.41]   10.00 True
+     7  free             A              -    16     0    0     nan     nan     nan   0    5.147        [0.46,0.34]   10.00 True
+     8  free             A              -    18     0    0     nan     nan     nan   0    4.275        [0.45,0.34]   10.00 True
+     9  free             A              -    20     0    0     nan     nan     nan   0    2.846        [0.51,0.33]   10.00 True
+    10  committed-warm   B      EI:30->12    22    18    1   0.002   0.012   0.331  14   14.434        [0.30,0.38]   10.00 True
+    11  committed-warm   B              -    24    18    1   0.014   0.068   0.325  10    5.470        [0.42,0.27]   10.00 True
+    12  committed-warm   B              -    26    18    1   0.005   0.027   0.350  10    6.427        [0.37,0.28]   10.00 True
+    13  committed-forced B              -    28    18    1   0.004   0.033   0.343  10    6.439        [0.33,0.28]   10.00 True
+    14  committed-forced B              -    30    18    1   0.009   0.070   0.301  10    3.803        [0.40,0.23]   10.00 True
+    15  committed-forced A              -    32    18    1   0.032   0.145   0.362   8    3.117        [0.45,0.17]   10.00 True
+    16  free             A              -    34    18    1   0.038   0.139   0.362   8    2.959        [0.42,0.18]   10.00 True
+    17  committed-warm   A       EI:50->2    36    32    2   0.001   0.003   0.148  30  333.210        [0.35,0.32]   10.00 True
+    18  committed-warm   A              -    38    32    2   0.001   0.005   0.229  30  166.836        [0.37,0.32]   10.00 True
+    19  committed-warm   A              -    40    32    2   0.002   0.016   0.352  28   54.813        [0.36,0.33]   10.00 True
+    20  committed-forced A              -    42    32    2   0.001   0.009   0.287  26   94.561        [0.36,0.34]   10.00 True
+    21  committed-forced A              -    44    32    2   0.004   0.033   0.339  26   21.223        [0.35,0.34]   10.00 True
+    22  committed-forced A              -    46    32    2   0.000   0.018   0.155  26   31.766        [0.39,0.36]   10.00 True
+    23  free             A              -    48    32    2   0.001   0.040   0.146  26   16.954        [0.46,0.37]   10.00 True
+    24  free             A              -    50    32    2   0.002   0.050   0.133  26   14.124        [0.48,0.32]   10.00 True
+    25  free             A              -    52    32    2   0.007   0.073   0.130  20    9.684        [0.46,0.26]   10.00 True
+    26  committed-warm   B       EI:77->4    54    44    1   0.003   0.108   0.358  22    6.635        [0.38,0.18]   10.00 True
+    27  committed-warm   B              -    56    50    2   0.000   0.012   0.335  42   81.337        [0.39,0.21]   10.00 True
+    round=10 JUMP criterion=EI active_score=0.0332 target_ei=0.07697 runner_up_ei=0.05508 candidates=20
+    round=17 JUMP criterion=EI active_score=0.01504 target_ei=0.03406 runner_up_ei=0.02388 candidates=40
+    round=26 JUMP criterion=EI active_score=0.00434 target_ei=0.01317 runner_up_ei=0.01317 candidates=68
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip0/seed_0207/
+      branch-KG    regret=0.3209  jumps=3  first@9  reachedB=1  t=29.1s
+      weighted-KG  regret=0.2861  jumps=3  first@10  reachedB=1  t=31.2s
+  seed 14/20 (seed=224)
+      chain        regret=0.2861  jumps=0  first@-1  reachedB=1  t=14.0s
+      branch-EI    regret=0.2861  jumps=3  first@12  reachedB=1  t=18.1s
+      weighted-EI  regret=0.2861  jumps=3  first@8  reachedB=1  t=15.9s
+    --- per-round diagnostics  flip=0.0 seed=224 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           A              -     2     0    0     nan     nan     nan   0    1.000        [0.34,0.33]    2.88 True
+     1  warmup           B              -     4     0    0     nan     nan     nan   0   10.935        [0.35,0.32]   10.00 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    1.010        [0.36,0.33]    7.54 True
+     3  warmup           B              -     8     0    0     nan     nan     nan   0    1.783        [0.42,0.30]   10.00 True
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    3.088        [0.41,0.38]   10.00 True
+     5  free             A              -    12     0    0     nan     nan     nan   0    2.928        [0.39,0.37]   10.00 True
+     6  free             A              -    14     0    0     nan     nan     nan   0    2.235        [0.42,0.41]   10.00 True
+     7  free             A              -    16     0    0     nan     nan     nan   0    2.609        [0.45,0.40]   10.00 True
+     8  committed-warm   A       EI:23->7    18    14    1   0.053   0.099   0.320   8    7.531        [0.43,0.32]   10.00 True
+     9  committed-warm   A              -    20    14    1   0.014   0.175   0.366   4    4.959        [0.46,0.30]   10.00 True
+    10  committed-warm   A              -    22    14    1   0.028   0.140   0.359   2    4.190        [0.44,0.28]   10.00 True
+    11  committed-forced A              -    24    14    1   0.035   0.097   0.331   8    3.370        [0.38,0.26]   10.00 True
+    12  committed-forced A              -    26    14    1   0.048   0.079   0.299  10    3.347        [0.35,0.27]   10.00 True
+    13  committed-forced A              -    28    14    1   0.051   0.065   0.310  10    2.318        [0.32,0.26]   10.00 True
+    14  free             A              -    30    14    1   0.029   0.117   0.348   6    1.105        [0.35,0.27]   10.00 True
+    15  committed-warm   A      EI:45->14    32    28    2   0.000   0.001   0.084  28 1000.000        [0.35,0.32]   10.00 True
+    16  committed-warm   A              -    34    28    2   0.002   0.004   0.173  26  234.858        [0.36,0.32]   10.00 True
+    17  committed-warm   A              -    36    28    2   0.003   0.010   0.265  26   67.272        [0.33,0.31]   10.00 True
+    18  committed-forced A              -    38    28    2   0.006   0.024   0.328  24   19.454        [0.31,0.35]   10.00 True
+    19  committed-forced A              -    40    28    2   0.007   0.037   0.356  22   13.118        [0.26,0.34]   10.00 True
+    20  committed-forced A              -    42    28    2   0.006   0.061   0.353  20    7.181        [0.26,0.38]   10.00 True
+    21  free             A              -    44    28    2   0.009   0.050   0.348  22    8.206        [0.22,0.34]   10.00 True
+    22  committed-warm   B       EI:64->1    46    42    3   0.000   0.000   0.056  42 1000.000        [0.29,0.35]   10.00 True
+    23  committed-warm   B              -    48    42    3   0.000   0.002   0.157  40  404.807        [0.26,0.37]   10.00 True
+    24  committed-warm   B              -    50    42    3   0.000   0.001   0.229  40 1000.000        [0.17,0.42]   10.00 True
+    25  committed-forced B              -    52    42    3   0.000   0.008   0.337  40   68.678        [0.39,0.35]   10.00 True
+    26  committed-forced B              -    54    42    3   0.000   0.020   0.261  38   29.351        [0.44,0.35]   10.00 True
+    27  committed-forced B              -    56    42    3   0.000   0.013   0.122  40   31.165        [0.42,0.33]   10.00 True
+    round= 8 JUMP criterion=EI active_score=0.01463 target_ei=0.06346 runner_up_ei=0.06082 candidates=16
+    round=15 JUMP criterion=EI active_score=0.025 target_ei=0.05348 runner_up_ei=0.05193 candidates=35
+    round=22 JUMP criterion=EI active_score=0.008222 target_ei=0.04046 runner_up_ei=0.03783 candidates=54
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip0/seed_0224/
+      branch-KG    regret=0.2861  jumps=3  first@12  reachedB=1  t=35.7s
+      weighted-KG  regret=0.0036  jumps=3  first@8  reachedB=1  t=30.8s
+  seed 15/20 (seed=241)
+      chain        regret=0.2861  jumps=0  first@-1  reachedB=1  t=9.5s
+      branch-EI    regret=0.3181  jumps=3  first@7  reachedB=1  t=11.7s
+      weighted-EI  regret=0.3028  jumps=3  first@7  reachedB=1  t=14.3s
+    --- per-round diagnostics  flip=0.0 seed=241 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.35]    6.03 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0    1.888        [0.35,0.36]   10.00 True
+     2  warmup           B              -     6     0    0     nan     nan     nan   0    1.792        [0.39,0.38]   10.00 True
+     3  warmup           B              -     8     0    0     nan     nan     nan   0    1.420        [0.42,0.38]   10.00 True
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    1.713        [0.47,0.31]   10.00 True
+     5  free             A              -    12     0    0     nan     nan     nan   0    5.730        [0.45,0.26]   10.00 True
+     6  free             A              -    14     0    0     nan     nan     nan   0    6.380        [0.39,0.36]   10.00 True
+     7  committed-warm   B      EI:19->15    16    12    1   0.000   0.023   0.168   8   21.239        [0.28,0.40]   10.00 True
+     8  committed-warm   B              -    18    12    1   0.004   0.113   0.339   4    3.152        [0.41,0.38]   10.00 True
+     9  committed-warm   B              -    20    12    1   0.004   0.233   0.334   4    3.306        [0.48,0.36]   10.00 True
+    10  committed-forced B              -    22    12    1   0.009   0.212   0.278   4    3.772        [0.47,0.33]   10.00 True
+    11  committed-forced B              -    24    12    1   0.015   0.250   0.317   4    3.301        [0.47,0.30]   10.00 True
+    12  committed-forced B              -    26    12    1   0.006   0.255   0.298   4    3.351        [0.38,0.30]   10.00 True
+    13  free             B              -    28    12    1   0.010   0.236   0.350   4    2.433        [0.40,0.32]   10.00 True
+    14  committed-warm   B      EI:41->25    30    26    2   0.000   0.047   0.328  20   16.106        [0.35,0.34]   10.00 True
+    15  committed-warm   B              -    32    26    2   0.000   0.065   0.310  18   10.447        [0.35,0.33]   10.00 True
+    16  committed-warm   B              -    34    26    2   0.001   0.129   0.280   8    4.969        [0.29,0.35]   10.00 True
+    17  committed-forced B              -    36    26    2   0.000   0.122   0.275  12    5.297        [0.21,0.34]   10.00 True
+    18  committed-forced B              -    38    26    2   0.000   0.084   0.313  14    7.540        [0.20,0.36]   10.00 True
+    19  committed-forced B              -    40    26    2   0.000   0.097   0.257  14    6.131        [0.20,0.35]   10.00 True
+    20  free             B              -    42    26    2   0.000   0.070   0.326  16    6.460        [0.21,0.30]   10.00 True
+    21  committed-warm   A      EI:63->14    44    40    2   0.000   0.003   0.116  38  294.459        [0.38,0.32]   10.00 True
+    22  committed-warm   A              -    46    40    2   0.001   0.006   0.295  36  131.548        [0.44,0.32]   10.00 True
+    23  committed-warm   A              -    48    40    2   0.002   0.019   0.330  32   38.389        [0.49,0.31]   10.00 True
+    24  committed-forced A              -    50    40    2   0.000   0.005   0.344  34  117.606        [0.45,0.31]   10.00 True
+    25  committed-forced A              -    52    40    2   0.000   0.002   0.362  36  247.003        [0.42,0.30]   10.00 True
+    26  committed-forced A              -    54    40    2   0.000   0.005   0.346  34   92.667        [0.43,0.29]   10.00 True
+    27  free             A              -    56    40    2   0.000   0.004   0.356  36  127.700        [0.40,0.25]   10.00 True
+    round= 7 JUMP criterion=EI active_score=0.02101 target_ei=0.1162 runner_up_ei=0.1052 candidates=14
+    round=14 JUMP criterion=EI active_score=0.01205 target_ei=0.03825 runner_up_ei=0.01895 candidates=30
+    round=21 JUMP criterion=EI active_score=0.01651 target_ei=0.03519 runner_up_ei=0.02959 candidates=49
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip0/seed_0241/
+      branch-KG    regret=0.3476  jumps=3  first@7  reachedB=1  t=25.0s
+      weighted-KG  regret=0.3642  jumps=3  first@7  reachedB=1  t=29.7s
+  seed 16/20 (seed=258)
+      chain        regret=0.0270  jumps=0  first@-1  reachedB=1  t=12.7s
+      branch-EI    regret=0.3240  jumps=3  first@11  reachedB=1  t=15.9s
+      weighted-EI  regret=0.1293  jumps=3  first@7  reachedB=1  t=15.2s
+    --- per-round diagnostics  flip=0.0 seed=258 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           A              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.33]    0.10 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0    1.205        [0.34,0.30]    2.85 True
+     2  warmup           B              -     6     0    0     nan     nan     nan   0    9.097        [0.32,0.32]    3.01 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0    1.223        [0.34,0.26]   10.00 True
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    1.828        [0.33,0.32]   10.00 True
+     5  free             A              -    12     0    0     nan     nan     nan   0    2.711        [0.37,0.35]    4.46 True
+     6  free             A              -    14     0    0     nan     nan     nan   0    2.753        [0.36,0.32]   10.00 True
+     7  committed-warm   B       EI:19->7    16    12    1   0.007   0.028   0.089  12   23.297        [0.33,0.35]   10.00 True
+     8  committed-warm   B              -    18    12    1   0.006   0.027   0.072  12   14.707        [0.33,0.33]    0.10 True
+     9  committed-warm   B              -    20    12    1   0.004   0.031   0.083  12   15.031        [0.33,0.33]    0.10 True
+    10  committed-forced B              -    22    12    1   0.001   0.003   0.015  12   68.513        [0.38,0.26]    4.75 True
+    11  committed-forced B              -    24    12    1   0.007   0.037   0.091  12    8.561        [0.37,0.24]    7.31 True
+    12  committed-forced B              -    26    12    1   0.056   0.134   0.259   6    3.855        [0.27,0.33]   10.00 True
+    13  free             B              -    28    12    1   0.008   0.064   0.230   8    4.647        [0.32,0.40]   10.00 True
+    14  free             B              -    30    12    1   0.002   0.031   0.129   8    7.765        [0.33,0.38]   10.00 True
+    15  committed-warm   A      EI:45->15    32    28    2   0.001   0.014   0.310  22   48.061        [0.29,0.31]   10.00 True
+    16  committed-warm   A              -    34    28    2   0.002   0.024   0.325  22   25.092        [0.31,0.28]   10.00 True
+    17  committed-warm   A              -    36    28    2   0.001   0.013   0.319  22   27.839        [0.32,0.14]   10.00 True
+    18  committed-forced A              -    38    28    2   0.000   0.012   0.310  22   20.985        [0.30,0.14]   10.00 True
+    19  committed-forced A              -    40    28    2   0.000   0.017   0.335  22   12.373        [0.23,0.18]   10.00 True
+    20  committed-forced A              -    42    28    2   0.001   0.021   0.350  22   14.214        [0.22,0.18]   10.00 True
+    21  free             A              -    44    28    2   0.002   0.027   0.355  22   11.932        [0.21,0.16]   10.00 True
+    22  committed-warm   A      EI:66->56    46    42    3   0.000   0.012   0.366  28   23.996        [0.17,0.16]   10.00 True
+    23  committed-warm   A              -    48    42    3   0.000   0.020   0.365  28   23.029        [0.19,0.14]   10.00 True
+    24  committed-warm   A              -    50    42    3   0.001   0.039   0.304  26   16.796        [0.16,0.15]   10.00 True
+    25  committed-forced A              -    52    42    3   0.004   0.057   0.357  32   11.899        [0.21,0.17]   10.00 True
+    26  committed-forced A              -    54    42    3   0.002   0.042   0.294  26    8.220        [0.18,0.15]   10.00 True
+    27  committed-forced A              -    56    42    3   0.001   0.030   0.365  26    6.641        [0.18,0.16]   10.00 True
+    round= 7 JUMP criterion=EI active_score=0.02327 target_ei=0.1337 runner_up_ei=0.1229 candidates=14
+    round=15 JUMP criterion=EI active_score=0.03778 target_ei=0.08308 runner_up_ei=0.0593 candidates=34
+    round=22 JUMP criterion=EI active_score=0.01006 target_ei=0.0681 runner_up_ei=0.06807 candidates=54
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip0/seed_0258/
+      branch-KG    regret=0.0430  jumps=3  first@11  reachedB=1  t=31.8s
+      weighted-KG  regret=0.0721  jumps=3  first@7  reachedB=1  t=29.7s
+  seed 17/20 (seed=275)
+      chain        regret=0.3518  jumps=0  first@-1  reachedB=1  t=12.8s
+      branch-EI    regret=0.3902  jumps=4  first@5  reachedB=1  t=13.0s
+      weighted-EI  regret=0.3764  jumps=3  first@6  reachedB=1  t=16.6s
+    --- per-round diagnostics  flip=0.0 seed=275 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.33]    1.78 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0  409.832        [0.34,0.33]    2.96 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    2.427        [0.34,0.33]    1.22 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0    1.521        [0.33,0.35]    6.10 True
+     4  warmup           B              -    10     0    0     nan     nan     nan   0    9.651        [0.42,0.29]   10.00 True
+     5  free             B              -    12     0    0     nan     nan     nan   0   47.782        [0.37,0.35]   10.00 True
+     6  committed-warm   A       EI:16->4    14    10    1   0.000   0.004   0.271   6    4.090        [0.34,0.34]   10.00 True
+     7  committed-warm   A              -    16    10    1   0.000   0.007   0.255   6    4.191        [0.33,0.32]   10.00 True
+     8  committed-warm   A              -    18    10    1   0.000   0.005   0.127   6    7.889        [0.23,0.42]    8.97 True
+     9  committed-forced A              -    20    10    1   0.001   0.014   0.171   6    4.294        [0.27,0.31]    7.68 True
+    10  committed-forced A              -    22    10    1   0.001   0.015   0.249   6    1.733        [0.22,0.42]   10.00 True
+    11  committed-forced A              -    24    10    1   0.001   0.011   0.338   6    2.789        [0.25,0.40]   10.00 True
+    12  free             A              -    26    10    1   0.000   0.002   0.176   6    5.833        [0.33,0.30]   10.00 True
+    13  free             A              -    28    10    1   0.000   0.002   0.222   6    3.878        [0.31,0.31]   10.00 True
+    14  committed-warm   B      EI:42->13    30    26    2   0.000   0.003   0.022  26  253.435        [0.33,0.32]   10.00 True
+    15  committed-warm   B              -    32    26    2   0.000   0.012   0.045  26   55.369        [0.35,0.30]   10.00 True
+    16  committed-warm   B              -    34    26    2   0.000   0.005   0.021  26  157.693        [0.39,0.25]   10.00 True
+    17  committed-forced B              -    36    26    2   0.000   0.003   0.035  26  227.077        [0.39,0.31]   10.00 True
+    18  committed-forced B              -    38    26    2   0.000   0.001   0.091  26  426.477        [0.41,0.37]   10.00 True
+    19  committed-forced B              -    40    26    2   0.000   0.001   0.253  22   86.202        [0.42,0.37]   10.00 True
+    20  free             B              -    42    26    2   0.001   0.004   0.222  24   54.786        [0.45,0.31]   10.00 True
+    21  free             A              -    44    26    2   0.006   0.020   0.191  22   38.734        [0.45,0.33]   10.00 True
+    22  free             A              -    46    26    2   0.003   0.076   0.344  20   17.741        [0.37,0.34]   10.00 True
+    23  committed-warm   B      EI:68->43    48    44    3   0.000   0.004   0.368  38  236.230        [0.38,0.26]   10.00 True
+    24  committed-warm   B              -    50    44    3   0.000   0.009   0.339  36   92.659        [0.39,0.27]   10.00 True
+    25  committed-warm   B              -    52    44    3   0.001   0.032   0.180  32   18.006        [0.44,0.33]   10.00 True
+    26  committed-forced B              -    54    44    3   0.000   0.011   0.304  32   44.266        [0.37,0.33]   10.00 True
+    27  committed-forced B              -    56    44    3   0.000   0.005   0.330  32   33.117        [0.39,0.27]   10.00 True
+    round= 6 JUMP criterion=EI active_score=0.03183 target_ei=0.1257 runner_up_ei=0.09704 candidates=12
+    round=14 JUMP criterion=EI active_score=0.02333 target_ei=0.0997 runner_up_ei=0.09504 candidates=32
+    round=23 JUMP criterion=EI active_score=0.01478 target_ei=0.03506 runner_up_ei=0.03506 candidates=55
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip0/seed_0275/
+      branch-KG    regret=0.0671  jumps=4  first@5  reachedB=1  t=33.1s
+      weighted-KG  regret=0.1666  jumps=3  first@6  reachedB=1  t=29.5s
+  seed 18/20 (seed=292)
+      chain        regret=0.3531  jumps=0  first@-1  reachedB=1  t=11.9s
+      branch-EI    regret=0.3136  jumps=3  first@8  reachedB=1  t=13.1s
+      weighted-EI  regret=0.2861  jumps=3  first@9  reachedB=1  t=13.4s
+    --- per-round diagnostics  flip=0.0 seed=292 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           A              -     2     0    0     nan     nan     nan   0    1.000        [0.35,0.33]    8.94 True
+     1  warmup           B              -     4     0    0     nan     nan     nan   0    4.768        [0.34,0.33]    2.00 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    1.427        [0.36,0.37]   10.00 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0    1.714        [0.37,0.36]   10.00 True
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    4.778        [0.41,0.36]   10.00 True
+     5  free             A              -    12     0    0     nan     nan     nan   0    2.076        [0.44,0.37]   10.00 True
+     6  free             A              -    14     0    0     nan     nan     nan   0    2.513        [0.44,0.35]   10.00 True
+     7  free             A              -    16     0    0     nan     nan     nan   0    1.607        [0.42,0.33]   10.00 True
+     8  free             A              -    18     0    0     nan     nan     nan   0    1.949        [0.48,0.29]   10.00 True
+     9  committed-warm   A      EI:27->20    20    16    1   0.065   0.254   0.327   4    3.289        [0.49,0.28]   10.00 True
+    10  committed-warm   A              -    22    16    1   0.099   0.202   0.294   2    4.028        [0.46,0.28]   10.00 True
+    11  committed-warm   A              -    24    16    1   0.074   0.251   0.325   2    3.426        [0.46,0.33]   10.00 True
+    12  committed-forced A              -    26    16    1   0.095   0.124   0.359   2    3.971        [0.27,0.46]   10.00 True
+    13  committed-forced A              -    28    16    1   0.019   0.110   0.337   6    4.999        [0.39,0.40]   10.00 True
+    14  committed-forced A              -    30    16    1   0.010   0.096   0.315   8    6.180        [0.40,0.33]   10.00 True
+    15  free             A              -    32    16    1   0.020   0.088   0.272  10    4.069        [0.48,0.38]   10.00 True
+    16  free             A              -    34    16    1   0.037   0.102   0.352   8    3.216        [0.49,0.33]   10.00 True
+    17  committed-warm   A      EI:49->19    36    28    1   0.039   0.187   0.358   8    4.179        [0.50,0.25]   10.00 True
+    18  committed-warm   A              -    38    32    2   0.007   0.056   0.366  20   16.297        [0.44,0.18]   10.00 True
+    19  committed-warm   A              -    40    32    2   0.021   0.086   0.354  16    8.844        [0.48,0.16]   10.00 True
+    20  committed-forced A              -    42    32    2   0.006   0.054   0.366  22   10.079        [0.45,0.16]   10.00 True
+    21  committed-forced A              -    44    32    2   0.005   0.050   0.368  22   10.074        [0.43,0.15]   10.00 True
+    22  committed-forced A              -    46    32    2   0.007   0.056   0.362  20    9.131        [0.43,0.16]   10.00 True
+    23  free             A              -    48    32    2   0.027   0.093   0.352  16    8.161        [0.47,0.15]   10.00 True
+    24  committed-warm   A      EI:70->20    50    30    2   0.037   0.128   0.364   6    4.857        [0.43,0.32]   10.00 True
+    25  committed-warm   A              -    52    46    3   0.019   0.052   0.303  32   14.467        [0.38,0.36]   10.00 True
+    26  committed-warm   A              -    54    46    3   0.024   0.076   0.334  32   10.517        [0.36,0.40]   10.00 True
+    27  committed-forced A              -    56    46    3   0.032   0.097   0.365  26    8.967        [0.45,0.38]   10.00 True
+    round= 9 JUMP criterion=EI active_score=0.06642 target_ei=0.2738 runner_up_ei=0.2738 candidates=18
+    round=17 JUMP criterion=EI active_score=0.005426 target_ei=0.08732 runner_up_ei=0.08732 candidates=36
+    round=24 JUMP criterion=EI active_score=0.002225 target_ei=0.2784 runner_up_ei=0.2784 candidates=58
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip0/seed_0292/
+      branch-KG    regret=0.2861  jumps=3  first@8  reachedB=1  t=27.4s
+      weighted-KG  regret=0.4470  jumps=3  first@9  reachedB=1  t=34.5s
+  seed 19/20 (seed=309)
+      chain        regret=0.3155  jumps=0  first@-1  reachedB=1  t=10.0s
+      branch-EI    regret=0.2950  jumps=3  first@13  reachedB=1  t=20.4s
+      weighted-EI  regret=0.3154  jumps=2  first@16  reachedB=1  t=20.3s
+    --- per-round diagnostics  flip=0.0 seed=309 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.33]    2.95 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0    4.321        [0.37,0.32]    5.76 True
+     2  warmup           B              -     6     0    0     nan     nan     nan   0    1.052        [0.39,0.35]   10.00 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0  543.236        [0.34,0.33]    0.90 True
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    5.457        [0.38,0.33]   10.00 True
+     5  free             A              -    12     0    0     nan     nan     nan   0    2.345        [0.44,0.38]   10.00 True
+     6  free             A              -    14     0    0     nan     nan     nan   0    1.877        [0.48,0.36]   10.00 True
+     7  free             A              -    16     0    0     nan     nan     nan   0    2.042        [0.43,0.36]   10.00 True
+     8  free             A              -    18     0    0     nan     nan     nan   0    1.733        [0.48,0.34]   10.00 True
+     9  free             A              -    20     0    0     nan     nan     nan   0    1.359        [0.42,0.39]   10.00 True
+    10  free             A              -    22     0    0     nan     nan     nan   0    1.699        [0.41,0.36]   10.00 True
+    11  free             A              -    24     0    0     nan     nan     nan   0    1.340        [0.40,0.37]   10.00 True
+    12  free             A              -    26     0    0     nan     nan     nan   0    1.161        [0.39,0.37]   10.00 True
+    13  free             A              -    28     0    0     nan     nan     nan   0    1.410        [0.36,0.40]   10.00 True
+    14  free             A              -    30     0    0     nan     nan     nan   0    1.280        [0.37,0.37]   10.00 True
+    15  free             A              -    32     0    0     nan     nan     nan   0    1.462        [0.51,0.31]   10.00 True
+    16  committed-warm   A      EI:47->20    34    30    1   0.001   0.316   0.358   4    2.988        [0.37,0.31]   10.00 True
+    17  committed-warm   A              -    36    30    1   0.000   0.277   0.342   8    3.582        [0.40,0.26]   10.00 True
+    18  committed-warm   A              -    38    30    1   0.001   0.317   0.358   4    3.083        [0.38,0.29]   10.00 True
+    19  committed-forced A              -    40    30    1   0.006   0.142   0.357   8    5.093        [0.41,0.18]   10.00 True
+    20  committed-forced A              -    42    30    1   0.002   0.048   0.225  26   13.486        [0.45,0.18]   10.00 True
+    21  committed-forced A              -    44    30    1   0.001   0.086   0.273  16    8.279        [0.45,0.18]   10.00 True
+    22  free             A              -    46    30    1   0.005   0.063   0.278  22    8.965        [0.34,0.33]    0.10 True
+    23  committed-warm   B      EI:67->13    48    44    2   0.000   0.001   0.025  44 1000.000        [0.36,0.29]   10.00 True
+    24  committed-warm   B              -    50    44    2   0.000   0.000   0.015  44 1000.000        [0.33,0.31]    9.99 True
+    25  committed-warm   B              -    52    44    2   0.000   0.000   0.019  44 1000.000        [0.34,0.33]    0.10 True
+    26  committed-forced B              -    54    44    2   0.000   0.000   0.018  44 1000.000        [0.36,0.34]    4.37 True
+    27  committed-forced B              -    56    44    2   0.000   0.008   0.119  42   93.408        [0.40,0.36]   10.00 True
+    round=16 JUMP criterion=EI active_score=0.01116 target_ei=0.07947 runner_up_ei=0.07947 candidates=32
+    round=23 JUMP criterion=EI active_score=0.00177 target_ei=0.009826 runner_up_ei=0.009445 candidates=55
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip0/seed_0309/
+      branch-KG    regret=0.2861  jumps=3  first@13  reachedB=1  t=30.8s
+      weighted-KG  regret=0.4068  jumps=2  first@16  reachedB=1  t=29.3s
+  seed 20/20 (seed=326)
+      chain        regret=0.0745  jumps=0  first@-1  reachedB=1  t=13.0s
+      branch-EI    regret=0.0001  jumps=3  first@10  reachedB=1  t=16.8s
+      weighted-EI  regret=0.4080  jumps=3  first@9  reachedB=1  t=16.5s
+    --- per-round diagnostics  flip=0.0 seed=326 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.33]    2.60 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0   13.071        [0.35,0.34]    4.61 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    1.106        [0.34,0.34]    6.06 True
+     3  warmup           B              -     8     0    0     nan     nan     nan   0  104.695        [0.36,0.33]    6.73 True
+     4  warmup           B              -    10     0    0     nan     nan     nan   0    1.992        [0.38,0.37]   10.00 True
+     5  free             B              -    12     0    0     nan     nan     nan   0    1.902        [0.27,0.40]   10.00 True
+     6  free             B              -    14     0    0     nan     nan     nan   0    1.649        [0.26,0.42]   10.00 True
+     7  free             B              -    16     0    0     nan     nan     nan   0    1.638        [0.24,0.42]   10.00 True
+     8  free             B              -    18     0    0     nan     nan     nan   0    1.272        [0.23,0.43]   10.00 True
+     9  committed-warm   B       EI:25->8    20    16    1   0.000   0.024   0.149  14   42.314        [0.35,0.35]   10.00 True
+    10  committed-warm   B              -    22    16    1   0.000   0.090   0.266  10   10.995        [0.35,0.32]   10.00 True
+    11  committed-warm   B              -    24    16    1   0.002   0.277   0.350   2    3.611        [0.24,0.34]   10.00 True
+    12  committed-forced B              -    26    16    1   0.004   0.315   0.351   2    3.078        [0.23,0.35]   10.00 True
+    13  committed-forced B              -    28    16    1   0.003   0.317   0.357   2    3.157        [0.22,0.36]   10.00 True
+    14  committed-forced B              -    30    16    1   0.002   0.269   0.362   2    3.570        [0.23,0.35]   10.00 True
+    15  free             B              -    32    16    1   0.001   0.254   0.353   2    3.413        [0.30,0.31]   10.00 True
+    16  committed-warm   B      EI:47->28    34    30    2   0.000   0.008   0.139  28  103.173        [0.40,0.30]   10.00 True
+    17  committed-warm   B              -    36    30    2   0.000   0.007   0.175  28  119.541        [0.38,0.35]    9.54 True
+    18  committed-warm   B              -    38    30    2   0.000   0.021   0.293  26   26.932        [0.38,0.36]   10.00 True
+    19  committed-forced B              -    40    30    2   0.000   0.095   0.352  16    7.816        [0.31,0.35]   10.00 True
+    20  committed-forced B              -    42    30    2   0.001   0.112   0.311  12    5.150        [0.22,0.36]   10.00 True
+    21  committed-forced B              -    44    30    2   0.001   0.080   0.328  18    8.186        [0.32,0.30]   10.00 True
+    22  free             B              -    46    30    2   0.001   0.100   0.303  16    5.757        [0.24,0.31]   10.00 True
+    23  free             B              -    48    30    2   0.001   0.094   0.338  16    5.900        [0.23,0.30]   10.00 True
+    24  committed-warm   A       EI:70->6    50    46    3   0.000   0.000   0.008  46 1000.000        [0.34,0.30]   10.00 True
+    25  committed-warm   A              -    52    46    3   0.000   0.000   0.056  46 1000.000        [0.35,0.33]   10.00 True
+    26  committed-warm   A              -    54    46    3   0.000   0.000   0.145  44 1000.000        [0.36,0.38]   10.00 True
+    27  committed-forced A              -    56    46    3   0.000   0.000   0.331  44 1000.000        [0.32,0.39]   10.00 True
+    round= 9 JUMP criterion=EI active_score=0.02131 target_ei=0.07586 runner_up_ei=0.0577 candidates=18
+    round=16 JUMP criterion=EI active_score=0.0105 target_ei=0.02926 runner_up_ei=0.02651 candidates=38
+    round=24 JUMP criterion=EI active_score=0.009895 target_ei=0.02828 runner_up_ei=0.02828 candidates=60
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip0/seed_0326/
+      branch-KG    regret=0.0825  jumps=3  first@10  reachedB=1  t=32.9s
+      weighted-KG  regret=0.2714  jumps=3  first@9  reachedB=1  t=31.5s
+
+==================================================================
+flip = 1.0
+==================================================================
+  seed 01/20 (seed=3)
+      chain        regret=0.0229  jumps=0  first@-1  reachedB=1  t=14.1s
+      branch-EI    regret=0.2792  jumps=3  first@6  reachedB=1  t=14.6s
+      weighted-EI  regret=0.0166  jumps=3  first@7  reachedB=1  t=12.8s
+    --- per-round diagnostics  flip=1.0 seed=3 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.32]    2.80 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0  103.580        [0.33,0.34]    3.15 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    3.706        [0.34,0.37]   10.00 True
+     3  warmup           B              -     8     0    0     nan     nan     nan   0  500.922        [0.39,0.35]   10.00 True
+     4  warmup           B              -    10     0    0     nan     nan     nan   0    2.904        [0.42,0.33]   10.00 True
+     5  free             B              -    12     0    0     nan     nan     nan   0    1.509        [0.41,0.34]   10.00 True
+     6  free             B              -    14     0    0     nan     nan     nan   0    1.930        [0.38,0.33]   10.00 True
+     7  committed-warm   A       EI:19->9    16    12    1   0.016   0.054   0.203   8   18.156        [0.33,0.32]   10.00 True
+     8  committed-warm   A              -    18    12    1   0.005   0.038   0.075  12   14.416        [0.27,0.36]   10.00 True
+     9  committed-warm   A              -    20    12    1   0.000   0.005   0.186  10   39.627        [0.37,0.26]   10.00 True
+    10  committed-forced A              -    22    12    1   0.000   0.001   0.227  10    7.044        [0.29,0.32]   10.00 True
+    11  committed-forced A              -    24    12    1   0.000   0.000   0.095  12   51.387        [0.35,0.33]   10.00 True
+    12  committed-forced A              -    26    12    1   0.000   0.000   0.038  12   26.600        [0.35,0.35]    2.38 True
+    13  free             A              -    28    12    1   0.000   0.000   0.025  12   24.179        [0.31,0.37]    3.31 True
+    14  committed-warm   B       EI:40->6    30    26    2   0.000   0.005   0.057  26  215.736        [0.33,0.34]    0.35 True
+    15  committed-warm   B              -    32    26    2   0.000   0.009   0.104  24   98.266        [0.23,0.41]   10.00 True
+    16  committed-warm   B              -    34    26    2   0.000   0.034   0.274  24   27.587        [0.32,0.39]   10.00 True
+    17  committed-forced B              -    36    26    2   0.000   0.019   0.235  24   34.006        [0.28,0.36]   10.00 True
+    18  committed-forced B              -    38    26    2   0.000   0.016   0.158  24   51.692        [0.16,0.46]   10.00 True
+    19  committed-forced B              -    40    26    2   0.000   0.018   0.190  24   32.674        [0.17,0.39]   10.00 True
+    20  free             B              -    42    26    2   0.000   0.011   0.126  24   39.606        [0.16,0.33]   10.00 True
+    21  committed-warm   A       EI:63->9    44    26    2   0.001   0.008   0.131  24   72.391        [0.32,0.33]   10.00 True
+    22  committed-warm   A              -    46    40    3   0.000   0.003   0.117  38  205.887        [0.34,0.33]    0.10 True
+    23  committed-warm   A              -    48    40    3   0.000   0.003   0.232  32   91.604        [0.42,0.32]   10.00 True
+    24  committed-forced A              -    50    40    3   0.001   0.013   0.263  34   44.698        [0.44,0.30]   10.00 True
+    25  committed-forced A              -    52    40    3   0.000   0.012   0.304  32   24.769        [0.39,0.27]   10.00 True
+    26  committed-forced A              -    54    40    3   0.000   0.006   0.346  32   13.619        [0.28,0.36]   10.00 True
+    27  free             A              -    56    40    3   0.000   0.003   0.351  26    8.787        [0.26,0.32]   10.00 True
+    round= 7 JUMP criterion=EI active_score=0.01716 target_ei=0.09578 runner_up_ei=0.092 candidates=14
+    round=14 JUMP criterion=EI active_score=0.007426 target_ei=0.03989 runner_up_ei=0.03989 candidates=32
+    round=21 JUMP criterion=EI active_score=0.01454 target_ei=0.03784 runner_up_ei=0.03784 candidates=54
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip1/seed_0003/
+      branch-KG    regret=0.2870  jumps=4  first@6  reachedB=1  t=36.3s
+      weighted-KG  regret=0.3136  jumps=3  first@7  reachedB=1  t=28.9s
+  seed 02/20 (seed=20)
+      chain        regret=0.0585  jumps=0  first@-1  reachedB=1  t=15.2s
+      branch-EI    regret=0.0731  jumps=3  first@9  reachedB=1  t=15.9s
+      weighted-EI  regret=0.1529  jumps=3  first@9  reachedB=1  t=16.0s
+    --- per-round diagnostics  flip=1.0 seed=20 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.32,0.32]    2.08 True
+     1  warmup           B              -     4     0    0     nan     nan     nan   0  175.645        [0.32,0.34]    2.99 True
+     2  warmup           B              -     6     0    0     nan     nan     nan   0    3.444        [0.32,0.33]    2.41 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0   10.164        [0.36,0.37]   10.00 True
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    3.735        [0.31,0.39]   10.00 True
+     5  free             A              -    12     0    0     nan     nan     nan   0    2.070        [0.31,0.41]   10.00 True
+     6  free             A              -    14     0    0     nan     nan     nan   0    3.544        [0.31,0.42]   10.00 True
+     7  free             A              -    16     0    0     nan     nan     nan   0    3.914        [0.29,0.43]   10.00 True
+     8  free             A              -    18     0    0     nan     nan     nan   0    1.293        [0.26,0.47]   10.00 True
+     9  committed-warm   A      EI:26->18    20    16    1   0.000   0.027   0.314  14   24.292        [0.30,0.32]   10.00 True
+    10  committed-warm   A              -    22    16    1   0.000   0.099   0.363   8    7.222        [0.26,0.36]   10.00 True
+    11  committed-warm   A              -    24    16    1   0.000   0.084   0.330  12    8.513        [0.18,0.38]   10.00 True
+    12  committed-forced A              -    26    16    1   0.000   0.087   0.354   8    7.175        [0.18,0.30]   10.00 True
+    13  committed-forced A              -    28    16    1   0.000   0.122   0.317   4    4.021        [0.13,0.40]   10.00 True
+    14  committed-forced A              -    30    16    1   0.000   0.191   0.364   4    3.151        [0.11,0.52]   10.00 True
+    15  free             A              -    32    16    1   0.000   0.141   0.308   4    2.465        [0.11,0.48]   10.00 True
+    16  committed-warm   B       EI:47->2    34    30    2   0.001   0.003   0.306  28  321.075        [0.30,0.26]   10.00 True
+    17  committed-warm   B              -    36    30    2   0.000   0.001   0.326  26  581.252        [0.29,0.31]   10.00 True
+    18  committed-warm   B              -    38    30    2   0.000   0.002   0.298  26  635.285        [0.28,0.28]   10.00 True
+    19  committed-forced B              -    40    30    2   0.000   0.007   0.292  28  109.419        [0.24,0.28]   10.00 True
+    20  committed-forced B              -    42    30    2   0.000   0.004   0.335  26  129.607        [0.23,0.24]   10.00 True
+    21  committed-forced B              -    44    30    2   0.000   0.007   0.344  28   64.417        [0.22,0.23]   10.00 True
+    22  free             B              -    46    30    2   0.000   0.010   0.310  28   54.444        [0.26,0.20]   10.00 True
+    23  committed-warm   A      EI:69->29    48    44    3   0.000   0.012   0.321  30   55.190        [0.21,0.24]   10.00 True
+    24  committed-warm   A              -    50    44    3   0.000   0.029   0.364  28   22.197        [0.16,0.27]   10.00 True
+    25  committed-warm   A              -    52    44    3   0.000   0.031   0.353  28   18.292        [0.22,0.23]   10.00 True
+    26  committed-forced A              -    54    44    3   0.000   0.047   0.360  28   15.089        [0.18,0.22]   10.00 True
+    27  committed-forced A              -    56    44    3   0.000   0.042   0.363  28   11.773        [0.17,0.20]   10.00 True
+    round= 9 JUMP criterion=EI active_score=0.02708 target_ei=0.07316 runner_up_ei=0.04153 candidates=18
+    round=16 JUMP criterion=EI active_score=0.00996 target_ei=0.05262 runner_up_ei=0.04647 candidates=35
+    round=23 JUMP criterion=EI active_score=0.01868 target_ei=0.04493 runner_up_ei=0.04016 candidates=61
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip1/seed_0020/
+      branch-KG    regret=0.0872  jumps=3  first@9  reachedB=1  t=29.7s
+      weighted-KG  regret=0.1896  jumps=3  first@9  reachedB=1  t=30.3s
+  seed 03/20 (seed=37)
+      chain        regret=0.0686  jumps=0  first@-1  reachedB=1  t=13.7s
+      branch-EI    regret=0.3416  jumps=3  first@10  reachedB=1  t=14.5s
+      weighted-EI  regret=0.0128  jumps=3  first@7  reachedB=1  t=12.9s
+    --- per-round diagnostics  flip=1.0 seed=37 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.34,0.32]    3.31 True
+     1  warmup           B              -     4     0    0     nan     nan     nan   0    1.161        [0.33,0.31]    9.95 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    8.400        [0.34,0.34]    3.83 True
+     3  warmup           B              -     8     0    0     nan     nan     nan   0    1.725        [0.33,0.37]    3.89 True
+     4  warmup           B              -    10     0    0     nan     nan     nan   0    1.746        [0.35,0.32]    4.36 True
+     5  free             B              -    12     0    0     nan     nan     nan   0    1.670        [0.30,0.42]   10.00 True
+     6  free             B              -    14     0    0     nan     nan     nan   0    4.630        [0.35,0.41]   10.00 True
+     7  committed-warm   A      EI:21->11    16    12    1   0.000   0.001   0.182  10  358.260        [0.34,0.31]   10.00 True
+     8  committed-warm   A              -    18    12    1   0.000   0.001   0.136  10  288.004        [0.35,0.33]   10.00 True
+     9  committed-warm   A              -    20    12    1   0.000   0.001   0.101  10  353.460        [0.31,0.31]   10.00 True
+    10  committed-forced A              -    22    12    1   0.000   0.001   0.053  12   46.192        [0.34,0.32]    1.52 True
+    11  committed-forced A              -    24    12    1   0.000   0.000   0.046  12   90.763        [0.30,0.30]   10.00 True
+    12  committed-forced A              -    26    12    1   0.000   0.001   0.051  12   19.780        [0.28,0.30]   10.00 True
+    13  free             A              -    28    12    1   0.000   0.002   0.078  12    8.003        [0.22,0.28]   10.00 True
+    14  committed-warm   A      EI:42->12    30    26    1   0.000   0.052   0.337  18   19.305        [0.38,0.31]   10.00 True
+    15  committed-warm   A              -    32    26    1   0.000   0.054   0.315  18   18.195        [0.32,0.33]   10.00 True
+    16  committed-warm   A              -    34    26    1   0.000   0.187   0.340  10    5.073        [0.26,0.38]   10.00 True
+    17  committed-forced A              -    36    26    1   0.000   0.124   0.314  10    6.943        [0.25,0.32]   10.00 True
+    18  committed-forced A              -    38    26    1   0.000   0.101   0.331  12    6.931        [0.31,0.25]   10.00 True
+    19  committed-forced A              -    40    26    1   0.000   0.079   0.357  16    7.946        [0.23,0.28]   10.00 True
+    20  free             A              -    42    26    1   0.000   0.126   0.317  10    5.530        [0.22,0.21]   10.00 True
+    21  committed-warm   B       EI:61->2    44    40    2   0.002   0.009   0.333  36   90.287        [0.30,0.35]   10.00 True
+    22  committed-warm   B              -    46    40    2   0.003   0.011   0.332  36   51.733        [0.31,0.32]   10.00 True
+    23  committed-warm   B              -    48    40    2   0.000   0.006   0.364  34   80.596        [0.24,0.36]   10.00 True
+    24  committed-forced B              -    50    40    2   0.001   0.012   0.333  34   46.075        [0.22,0.33]   10.00 True
+    25  committed-forced B              -    52    40    2   0.000   0.003   0.352  34  117.928        [0.25,0.30]   10.00 True
+    26  committed-forced B              -    54    40    2   0.000   0.005   0.343  36   70.676        [0.22,0.30]   10.00 True
+    27  free             B              -    56    40    2   0.001   0.008   0.350  34   53.160        [0.21,0.28]   10.00 True
+    round= 7 JUMP criterion=EI active_score=0.01987 target_ei=0.09038 runner_up_ei=0.08297 candidates=14
+    round=14 JUMP criterion=EI active_score=0.01493 target_ei=0.08903 runner_up_ei=0.08499 candidates=31
+    round=21 JUMP criterion=EI active_score=0.01904 target_ei=0.07153 runner_up_ei=0.05902 candidates=52
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip1/seed_0037/
+      branch-KG    regret=0.1657  jumps=3  first@10  reachedB=1  t=35.7s
+      weighted-KG  regret=0.3606  jumps=3  first@7  reachedB=1  t=28.4s
+  seed 04/20 (seed=54)
+      chain        regret=0.0104  jumps=0  first@-1  reachedB=1  t=14.4s
+      branch-EI    regret=0.3872  jumps=3  first@9  reachedB=1  t=14.4s
+      weighted-EI  regret=0.1407  jumps=3  first@7  reachedB=1  t=15.0s
+    --- per-round diagnostics  flip=1.0 seed=54 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.33]    0.10 True
+     1  warmup           B              -     4     0    0     nan     nan     nan   0    1.392        [0.34,0.34]    7.16 True
+     2  warmup           B              -     6     0    0     nan     nan     nan   0    1.887        [0.34,0.39]   10.00 True
+     3  warmup           B              -     8     0    0     nan     nan     nan   0    1.789        [0.32,0.42]   10.00 True
+     4  warmup           B              -    10     0    0     nan     nan     nan   0    1.612        [0.35,0.43]   10.00 True
+     5  free             B              -    12     0    0     nan     nan     nan   0    1.425        [0.34,0.37]   10.00 True
+     6  free             B              -    14     0    0     nan     nan     nan   0    1.649        [0.37,0.33]   10.00 True
+     7  committed-warm   B       EI:19->8    16    12    1   0.081   0.131   0.281   4    7.672        [0.28,0.36]   10.00 True
+     8  committed-warm   B              -    18    12    1   0.040   0.138   0.199   4    7.062        [0.34,0.33]   10.00 True
+     9  committed-warm   B              -    20    12    1   0.063   0.176   0.253   4    5.327        [0.35,0.32]   10.00 True
+    10  committed-forced B              -    22    12    1   0.130   0.208   0.330   0    3.483        [0.29,0.28]   10.00 True
+    11  committed-forced B              -    24    12    1   0.130   0.241   0.339   0    3.212        [0.28,0.28]   10.00 True
+    12  committed-forced B              -    26    12    1   0.094   0.201   0.360   2    2.984        [0.29,0.36]   10.00 True
+    13  free             B              -    28    12    1   0.028   0.090   0.198   6   10.167        [0.36,0.40]   10.00 True
+    14  committed-warm   B       EI:42->1    30    26    2   0.000   0.013   0.064  26   65.718        [0.36,0.31]   10.00 True
+    15  committed-warm   B              -    32    26    2   0.000   0.017   0.073  26   47.304        [0.34,0.30]   10.00 True
+    16  committed-warm   B              -    34    26    2   0.000   0.024   0.085  26   31.920        [0.34,0.29]   10.00 True
+    17  committed-forced A              -    36    26    2   0.000   0.003   0.029  26  131.265        [0.25,0.34]   10.00 True
+    18  committed-forced A              -    38    26    2   0.000   0.006   0.031  26  146.536        [0.29,0.24]   10.00 True
+    19  committed-forced A              -    40    26    2   0.000   0.000   0.004  26  902.572        [0.41,0.18]   10.00 True
+    20  free             A              -    42    26    2   0.000   0.000   0.001  26 1000.000        [0.36,0.26]   10.00 True
+    21  free             A              -    44    26    2   0.000   0.000   0.001  26 1000.000        [0.27,0.37]   10.00 True
+    22  committed-warm   B      EI:65->28    46    42    3   0.000   0.023   0.307  34   38.995        [0.36,0.24]   10.00 True
+    23  committed-warm   B              -    48    42    3   0.001   0.031   0.348  34   28.469        [0.39,0.22]   10.00 True
+    24  committed-warm   B              -    50    42    3   0.001   0.028   0.322  32   20.494        [0.39,0.23]   10.00 True
+    25  committed-forced B              -    52    42    3   0.000   0.041   0.356  28   15.591        [0.40,0.24]   10.00 True
+    26  committed-forced B              -    54    42    3   0.000   0.048   0.350  28   12.157        [0.35,0.25]   10.00 True
+    27  committed-forced B              -    56    42    3   0.000   0.096   0.325  22    7.640        [0.30,0.26]   10.00 True
+    round= 7 JUMP criterion=EI active_score=0.04506 target_ei=0.09851 runner_up_ei=0.08678 candidates=14
+    round=14 JUMP criterion=EI active_score=0.03991 target_ei=0.08297 runner_up_ei=0.07495 candidates=32
+    round=22 JUMP criterion=EI active_score=0.02111 target_ei=0.05006 runner_up_ei=0.05006 candidates=57
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip1/seed_0054/
+      branch-KG    regret=0.0847  jumps=3  first@9  reachedB=1  t=31.7s
+      weighted-KG  regret=0.0331  jumps=3  first@7  reachedB=1  t=36.9s
+  seed 05/20 (seed=71)
+      chain        regret=0.2935  jumps=0  first@-1  reachedB=1  t=14.5s
+      branch-EI    regret=0.3826  jumps=3  first@7  reachedB=1  t=16.8s
+      weighted-EI  regret=0.3534  jumps=3  first@8  reachedB=1  t=14.3s
+    --- per-round diagnostics  flip=1.0 seed=71 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           A              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.32]    2.78 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0    1.148        [0.36,0.32]   10.00 True
+     2  warmup           B              -     6     0    0     nan     nan     nan   0  148.422        [0.33,0.33]    0.10 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0   16.647        [0.33,0.33]    0.10 True
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    1.581        [0.32,0.39]   10.00 True
+     5  free             A              -    12     0    0     nan     nan     nan   0    1.372        [0.34,0.37]   10.00 True
+     6  free             A              -    14     0    0     nan     nan     nan   0    2.615        [0.31,0.30]   10.00 True
+     7  free             A              -    16     0    0     nan     nan     nan   0    1.215        [0.29,0.35]   10.00 True
+     8  committed-warm   A      EI:24->11    18    14    1   0.002   0.011   0.117  12   53.966        [0.34,0.33]    0.10 True
+     9  committed-warm   A              -    20    14    1   0.005   0.018   0.139  10   23.065        [0.38,0.25]   10.00 True
+    10  committed-warm   A              -    22    14    1   0.030   0.092   0.276  10    7.684        [0.32,0.30]   10.00 True
+    11  committed-forced A              -    24    14    1   0.005   0.255   0.343   4    4.018        [0.28,0.33]   10.00 True
+    12  committed-forced A              -    26    14    1   0.000   0.251   0.348   2    6.214        [0.34,0.28]   10.00 True
+    13  committed-forced A              -    28    14    1   0.002   0.310   0.352   2    3.105        [0.31,0.29]   10.00 True
+    14  free             A              -    30    14    1   0.004   0.302   0.354   2    3.309        [0.30,0.22]   10.00 True
+    15  committed-warm   B       EI:44->7    32    28    2   0.000   0.003   0.032  28  209.972        [0.28,0.31]   10.00 True
+    16  committed-warm   B              -    34    28    2   0.000   0.005   0.084  28  142.853        [0.31,0.26]   10.00 True
+    17  committed-warm   B              -    36    28    2   0.000   0.002   0.113  26  202.701        [0.25,0.33]   10.00 True
+    18  committed-forced B              -    38    28    2   0.000   0.000   0.028  28 1000.000        [0.25,0.36]   10.00 True
+    19  committed-forced B              -    40    28    2   0.000   0.000   0.013  28  763.046        [0.35,0.30]   10.00 True
+    20  committed-forced B              -    42    28    2   0.000   0.000   0.011  28  716.562        [0.34,0.29]   10.00 True
+    21  free             B              -    44    28    2   0.000   0.000   0.016  28  268.239        [0.32,0.25]   10.00 True
+    22  committed-warm   A       EI:66->3    46    42    3   0.000   0.011   0.144  40   61.495        [0.33,0.34]    0.10 True
+    23  committed-warm   A              -    48    42    3   0.000   0.019   0.290  40   44.414        [0.30,0.35]    3.55 True
+    24  committed-warm   A              -    50    42    3   0.000   0.016   0.291  40   39.270        [0.29,0.38]    7.13 True
+    25  committed-forced A              -    52    42    3   0.000   0.002   0.350  40   41.296        [0.28,0.32]   10.00 True
+    26  committed-forced A              -    54    42    3   0.000   0.007   0.356  40   30.887        [0.22,0.39]   10.00 True
+    27  committed-forced A              -    56    42    3   0.000   0.001   0.295  40   55.363        [0.18,0.34]   10.00 True
+    round= 8 JUMP criterion=EI active_score=0.03166 target_ei=0.09631 runner_up_ei=0.09463 candidates=16
+    round=15 JUMP criterion=EI active_score=0.02915 target_ei=0.06298 runner_up_ei=0.0625 candidates=34
+    round=22 JUMP criterion=EI active_score=0.007676 target_ei=0.05393 runner_up_ei=0.05393 candidates=56
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip1/seed_0071/
+      branch-KG    regret=0.3554  jumps=3  first@7  reachedB=1  t=28.6s
+      weighted-KG  regret=0.4040  jumps=3  first@8  reachedB=1  t=30.9s
+  seed 06/20 (seed=88)
+      chain        regret=0.1359  jumps=0  first@-1  reachedB=1  t=12.5s
+      branch-EI    regret=0.0817  jumps=3  first@10  reachedB=1  t=16.4s
+      weighted-EI  regret=0.5234  jumps=3  first@11  reachedB=1  t=15.8s
+    --- per-round diagnostics  flip=1.0 seed=88 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           A              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.33]    0.10 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0    1.136        [0.28,0.38]   10.00 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    1.121        [0.30,0.38]   10.00 True
+     3  warmup           B              -     8     0    0     nan     nan     nan   0   10.409        [0.32,0.32]   10.00 True
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    2.023        [0.30,0.32]   10.00 True
+     5  free             A              -    12     0    0     nan     nan     nan   0    1.642        [0.31,0.31]   10.00 True
+     6  free             A              -    14     0    0     nan     nan     nan   0    1.279        [0.33,0.29]   10.00 True
+     7  free             A              -    16     0    0     nan     nan     nan   0    1.691        [0.30,0.37]   10.00 True
+     8  free             A              -    18     0    0     nan     nan     nan   0    4.899        [0.18,0.48]   10.00 True
+     9  free             A              -    20     0    0     nan     nan     nan   0    5.837        [0.22,0.46]   10.00 True
+    10  free             A              -    22     0    0     nan     nan     nan   0    6.116        [0.29,0.46]   10.00 True
+    11  committed-warm   B       EI:31->9    24    20    1   0.001   0.005   0.033  20  202.430        [0.30,0.35]   10.00 True
+    12  committed-warm   B              -    26    20    1   0.004   0.024   0.077  20   35.192        [0.32,0.27]   10.00 True
+    13  committed-warm   B              -    28    20    1   0.004   0.074   0.224  12    8.847        [0.39,0.23]   10.00 True
+    14  committed-forced B              -    30    20    1   0.000   0.025   0.255  14   24.762        [0.33,0.33]   10.00 True
+    15  committed-forced B              -    32    20    1   0.000   0.002   0.162  18  237.951        [0.40,0.33]   10.00 True
+    16  committed-forced B              -    34    20    1   0.000   0.000   0.077  20 1000.000        [0.39,0.36]   10.00 True
+    17  free             B              -    36    20    1   0.000   0.001   0.107  18  391.495        [0.36,0.34]   10.00 True
+    18  committed-warm   A      EI:54->13    38    34    2   0.000   0.012   0.244  28   75.120        [0.36,0.27]   10.00 True
+    19  committed-warm   A              -    40    34    2   0.000   0.048   0.366  22   16.831        [0.33,0.27]   10.00 True
+    20  committed-warm   A              -    42    34    2   0.000   0.025   0.333  24   16.900        [0.37,0.25]   10.00 True
+    21  committed-forced A              -    44    34    2   0.000   0.077   0.344  20    8.862        [0.28,0.25]   10.00 True
+    22  committed-forced A              -    46    34    2   0.000   0.085   0.354  20    8.551        [0.24,0.24]   10.00 True
+    23  committed-forced A              -    48    34    2   0.000   0.036   0.301  24   10.662        [0.26,0.26]   10.00 True
+    24  free             A              -    50    34    2   0.000   0.008   0.344  26   30.432        [0.37,0.38]   10.00 True
+    25  committed-warm   B       EI:73->9    52    34    2   0.001   0.020   0.065  34   42.861        [0.40,0.29]   10.00 True
+    26  committed-warm   B              -    54    48    3   0.001   0.015   0.343  42   38.667        [0.39,0.31]   10.00 True
+    27  committed-warm   B              -    56    48    3   0.000   0.014   0.351  42   58.582        [0.41,0.29]   10.00 True
+    round=11 JUMP criterion=EI active_score=0.02005 target_ei=0.08236 runner_up_ei=0.07372 candidates=22
+    round=18 JUMP criterion=EI active_score=0.0147 target_ei=0.06409 runner_up_ei=0.05785 candidates=44
+    round=25 JUMP criterion=EI active_score=0.004786 target_ei=0.07803 runner_up_ei=0.07803 candidates=63
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip1/seed_0088/
+      branch-KG    regret=0.1197  jumps=3  first@10  reachedB=1  t=37.0s
+      weighted-KG  regret=0.3745  jumps=3  first@11  reachedB=1  t=31.3s
+  seed 07/20 (seed=105)
+      chain        regret=0.0255  jumps=0  first@-1  reachedB=1  t=15.4s
+      branch-EI    regret=0.1198  jumps=3  first@8  reachedB=1  t=15.0s
+      weighted-EI  regret=0.2645  jumps=4  first@6  reachedB=1  t=16.6s
+    --- per-round diagnostics  flip=1.0 seed=105 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.33]    0.31 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0  107.374        [0.34,0.34]   10.00 True
+     2  warmup           B              -     6     0    0     nan     nan     nan   0    1.805        [0.35,0.34]    3.79 True
+     3  warmup           B              -     8     0    0     nan     nan     nan   0    2.628        [0.32,0.33]   10.00 True
+     4  warmup           B              -    10     0    0     nan     nan     nan   0    3.817        [0.31,0.36]   10.00 True
+     5  free             B              -    12     0    0     nan     nan     nan   0    5.213        [0.32,0.39]   10.00 True
+     6  committed-warm   B      EI:17->13    14    10    1   0.008   0.159   0.360   4    6.293        [0.35,0.29]   10.00 True
+     7  committed-warm   B              -    16    10    1   0.011   0.246   0.300   4    3.752        [0.29,0.33]   10.00 True
+     8  committed-warm   B              -    18    10    1   0.007   0.144   0.327   4    3.062        [0.26,0.38]   10.00 True
+     9  committed-forced B              -    20    10    1   0.009   0.113   0.277   4    5.730        [0.33,0.34]   10.00 True
+    10  committed-forced B              -    22    10    1   0.002   0.028   0.120   6    9.374        [0.40,0.36]   10.00 True
+    11  committed-forced B              -    24    10    1   0.000   0.068   0.307   6    5.390        [0.43,0.34]   10.00 True
+    12  free             B              -    26    10    1   0.000   0.096   0.351   6    3.221        [0.42,0.36]   10.00 True
+    13  committed-warm   A       EI:38->7    28    24    2   0.000   0.001   0.329  22  613.284        [0.34,0.32]   10.00 True
+    14  committed-warm   A              -    30    24    2   0.000   0.000   0.304  22 1000.000        [0.35,0.26]   10.00 True
+    15  committed-warm   A              -    32    24    2   0.000   0.000   0.205  22 1000.000        [0.31,0.26]   10.00 True
+    16  committed-forced A              -    34    24    2   0.000   0.000   0.113  22 1000.000        [0.25,0.36]   10.00 True
+    17  committed-forced A              -    36    24    2   0.000   0.000   0.149  22 1000.000        [0.18,0.38]   10.00 True
+    18  committed-forced A              -    38    24    2   0.000   0.000   0.213  22 1000.000        [0.17,0.37]   10.00 True
+    19  free             A              -    40    24    2   0.000   0.000   0.234  22  925.547        [0.30,0.44]   10.00 True
+    20  committed-warm   A       EI:60->8    42    38    2   0.001   0.011   0.159  36   85.080        [0.33,0.33]    0.10 True
+    21  committed-warm   A              -    44    38    2   0.000   0.010   0.246  32   55.123        [0.22,0.38]   10.00 True
+    22  committed-warm   A              -    46    38    2   0.000   0.010   0.324  26   21.578        [0.23,0.38]   10.00 True
+    23  committed-forced A              -    48    38    2   0.000   0.004   0.248  30   30.124        [0.20,0.36]   10.00 True
+    24  committed-forced A              -    50    38    2   0.000   0.002   0.351  22    8.012        [0.20,0.38]   10.00 True
+    25  committed-forced A              -    52    38    2   0.000   0.006   0.346  26   11.458        [0.17,0.38]   10.00 True
+    26  free             A              -    54    38    2   0.000   0.007   0.275  30   14.212        [0.19,0.33]   10.00 True
+    27  committed-warm   B      EI:79->11    56    52    2   0.000   0.003   0.134  46  340.212        [0.37,0.24]   10.00 True
+    round= 6 JUMP criterion=EI active_score=0.03299 target_ei=0.1152 runner_up_ei=0.1146 candidates=12
+    round=13 JUMP criterion=EI active_score=0.01243 target_ei=0.09479 runner_up_ei=0.061 candidates=27
+    round=20 JUMP criterion=EI active_score=0.02056 target_ei=0.07044 runner_up_ei=0.06942 candidates=50
+    round=27 JUMP criterion=EI active_score=0.01367 target_ei=0.03761 runner_up_ei=0.03761 candidates=71
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip1/seed_0105/
+      branch-KG    regret=0.1791  jumps=3  first@8  reachedB=1  t=29.3s
+      weighted-KG  regret=0.0808  jumps=3  first@6  reachedB=1  t=33.2s
+  seed 08/20 (seed=122)
+      chain        regret=0.0515  jumps=0  first@-1  reachedB=1  t=12.0s
+      branch-EI    regret=0.2858  jumps=3  first@7  reachedB=1  t=16.3s
+      weighted-EI  regret=0.4028  jumps=3  first@7  reachedB=1  t=13.4s
+    --- per-round diagnostics  flip=1.0 seed=122 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.33]   10.00 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0    3.827        [0.39,0.29]   10.00 True
+     2  warmup           B              -     6     0    0     nan     nan     nan   0    1.625        [0.28,0.38]    3.64 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0   10.584        [0.38,0.36]   10.00 True
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    2.874        [0.37,0.37]   10.00 True
+     5  free             A              -    12     0    0     nan     nan     nan   0    4.180        [0.37,0.38]   10.00 True
+     6  free             A              -    14     0    0     nan     nan     nan   0    1.649        [0.25,0.41]   10.00 True
+     7  committed-warm   B      EI:19->13    16    12    1   0.000   0.019   0.348   8   64.920        [0.26,0.38]   10.00 True
+     8  committed-warm   B              -    18    12    1   0.000   0.013   0.322   8   44.905        [0.20,0.39]   10.00 True
+     9  committed-warm   B              -    20    12    1   0.000   0.003   0.257   8  105.248        [0.18,0.44]   10.00 True
+    10  committed-forced B              -    22    12    1   0.000   0.001   0.186  10   13.785        [0.18,0.44]   10.00 True
+    11  committed-forced B              -    24    12    1   0.000   0.000   0.084  12   17.728        [0.40,0.34]   10.00 True
+    12  committed-forced B              -    26    12    1   0.000   0.000   0.105  10    9.507        [0.42,0.38]   10.00 True
+    13  free             B              -    28    12    1   0.000   0.000   0.113  10    5.677        [0.42,0.38]   10.00 True
+    14  committed-warm   B      EI:41->23    30    26    2   0.001   0.022   0.115  24   43.640        [0.20,0.43]   10.00 True
+    15  committed-warm   B              -    32    26    2   0.000   0.035   0.176  22   22.160        [0.25,0.40]   10.00 True
+    16  committed-warm   B              -    34    26    2   0.001   0.031   0.167  22   28.502        [0.32,0.29]   10.00 True
+    17  committed-forced B              -    36    26    2   0.000   0.088   0.271  16    8.456        [0.35,0.31]   10.00 True
+    18  committed-forced B              -    38    26    2   0.000   0.064   0.252  20   10.513        [0.29,0.28]   10.00 True
+    19  committed-forced B              -    40    26    2   0.000   0.057   0.246  22   12.165        [0.27,0.26]   10.00 True
+    20  free             B              -    42    26    2   0.000   0.036   0.193  22   16.920        [0.27,0.25]   10.00 True
+    21  committed-warm   A       EI:61->4    44    40    3   0.000   0.001   0.044  40  646.389        [0.38,0.33]   10.00 True
+    22  committed-warm   A              -    46    40    3   0.000   0.002   0.164  38  355.540        [0.41,0.34]   10.00 True
+    23  committed-warm   A              -    48    40    3   0.000   0.008   0.297  36  106.216        [0.35,0.35]   10.00 True
+    24  committed-forced A              -    50    40    3   0.000   0.002   0.322  36  381.650        [0.26,0.38]   10.00 True
+    25  committed-forced A              -    52    40    3   0.000   0.001   0.314  34  746.367        [0.33,0.37]   10.00 True
+    26  committed-forced A              -    54    40    3   0.000   0.000   0.200  36 1000.000        [0.41,0.34]   10.00 True
+    27  free             A              -    56    40    3   0.000   0.001   0.228  36  345.137        [0.40,0.34]   10.00 True
+    round= 7 JUMP criterion=EI active_score=0.07923 target_ei=0.1737 runner_up_ei=0.1109 candidates=14
+    round=14 JUMP criterion=EI active_score=0.007654 target_ei=0.03763 runner_up_ei=0.02933 candidates=30
+    round=21 JUMP criterion=EI active_score=0.01426 target_ei=0.03627 runner_up_ei=0.03627 candidates=50
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip1/seed_0122/
+      branch-KG    regret=0.2880  jumps=3  first@7  reachedB=1  t=29.2s
+      weighted-KG  regret=0.0570  jumps=3  first@7  reachedB=1  t=29.4s
+  seed 09/20 (seed=139)
+      chain        regret=0.3270  jumps=0  first@-1  reachedB=1  t=11.6s
+      branch-EI    regret=0.3098  jumps=3  first@6  reachedB=1  t=14.7s
+      weighted-EI  regret=0.4287  jumps=3  first@7  reachedB=1  t=17.5s
+    --- per-round diagnostics  flip=1.0 seed=139 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           A              -     2     0    0     nan     nan     nan   0    1.000        [0.34,0.33]    3.61 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0    1.010        [0.31,0.38]   10.00 True
+     2  warmup           B              -     6     0    0     nan     nan     nan   0   47.242        [0.33,0.33]   10.00 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0    1.250        [0.29,0.41]   10.00 True
+     4  warmup           B              -    10     0    0     nan     nan     nan   0  238.415        [0.33,0.35]   10.00 True
+     5  free             B              -    12     0    0     nan     nan     nan   0  259.949        [0.30,0.36]   10.00 True
+     6  free             B              -    14     0    0     nan     nan     nan   0    1.593        [0.22,0.36]   10.00 True
+     7  committed-warm   A      EI:19->10    16    12    1   0.002   0.087   0.176   8   11.544        [0.30,0.33]   10.00 True
+     8  committed-warm   A              -    18    12    1   0.001   0.045   0.138  10   21.489        [0.31,0.34]   10.00 True
+     9  committed-warm   A              -    20    12    1   0.009   0.042   0.058  12   17.404        [0.30,0.33]   10.00 True
+    10  committed-forced A              -    22    12    1   0.015   0.050   0.111  10    9.019        [0.32,0.34]   10.00 True
+    11  committed-forced A              -    24    12    1   0.003   0.016   0.215   8    8.022        [0.19,0.38]   10.00 True
+    12  committed-forced A              -    26    12    1   0.000   0.002   0.338   8   23.867        [0.24,0.39]   10.00 True
+    13  free             A              -    28    12    1   0.000   0.001   0.352   8   41.625        [0.19,0.40]   10.00 True
+    14  committed-warm   A      EI:40->29    30    26    2   0.001   0.032   0.351  20   23.909        [0.26,0.37]   10.00 True
+    15  committed-warm   A              -    32    26    2   0.003   0.042   0.316  20   20.165        [0.27,0.36]   10.00 True
+    16  committed-warm   A              -    34    26    2   0.001   0.012   0.281  20   41.640        [0.29,0.34]   10.00 True
+    17  committed-forced A              -    36    26    2   0.003   0.048   0.323  20   15.050        [0.29,0.35]   10.00 True
+    18  committed-forced A              -    38    26    2   0.010   0.048   0.343  18    8.357        [0.33,0.31]   10.00 True
+    19  committed-forced A              -    40    26    2   0.001   0.045   0.346  18    5.103        [0.27,0.27]   10.00 True
+    20  free             A              -    42    26    2   0.002   0.054   0.348  18    3.806        [0.22,0.28]   10.00 True
+    21  free             A              -    44    26    2   0.000   0.074   0.356  16    6.537        [0.16,0.34]   10.00 True
+    22  free             A              -    46    26    2   0.000   0.086   0.360  14    6.604        [0.17,0.31]   10.00 True
+    23  committed-warm   B       EI:68->3    48    44    3   0.000   0.003   0.062  44  337.084        [0.35,0.32]   10.00 True
+    24  committed-warm   B              -    50    44    3   0.001   0.008   0.214  42  120.935        [0.26,0.37]   10.00 True
+    25  committed-warm   B              -    52    44    3   0.004   0.027   0.213  40   33.582        [0.34,0.34]   10.00 True
+    26  committed-forced B              -    54    44    3   0.001   0.021   0.347  42   36.721        [0.39,0.33]   10.00 True
+    27  committed-forced B              -    56    44    3   0.000   0.006   0.326  38  101.756        [0.38,0.31]   10.00 True
+    round= 7 JUMP criterion=EI active_score=0.04302 target_ei=0.1105 runner_up_ei=0.07134 candidates=14
+    round=14 JUMP criterion=EI active_score=0.02416 target_ei=0.05344 runner_up_ei=0.05344 candidates=31
+    round=23 JUMP criterion=EI active_score=0.01298 target_ei=0.03968 runner_up_ei=0.03534 candidates=53
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip1/seed_0139/
+      branch-KG    regret=0.0132  jumps=4  first@6  reachedB=1  t=34.8s
+      weighted-KG  regret=0.1584  jumps=3  first@7  reachedB=1  t=28.6s
+  seed 10/20 (seed=156)
+      chain        regret=0.0136  jumps=0  first@-1  reachedB=1  t=14.1s
+      branch-EI    regret=0.1233  jumps=3  first@9  reachedB=1  t=14.0s
+      weighted-EI  regret=0.2859  jumps=3  first@8  reachedB=1  t=18.6s
+    --- per-round diagnostics  flip=1.0 seed=156 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           A              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.33]    0.10 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0    1.169        [0.32,0.34]    2.06 True
+     2  warmup           B              -     6     0    0     nan     nan     nan   0  210.719        [0.34,0.32]    2.95 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0    1.479        [0.29,0.32]   10.00 True
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    2.249        [0.29,0.39]   10.00 True
+     5  free             A              -    12     0    0     nan     nan     nan   0    1.589        [0.32,0.38]   10.00 True
+     6  free             A              -    14     0    0     nan     nan     nan   0    2.141        [0.41,0.36]   10.00 True
+     7  free             A              -    16     0    0     nan     nan     nan   0    2.335        [0.41,0.33]   10.00 True
+     8  committed-warm   B       EI:23->5    18    14    1   0.006   0.028   0.147  10   16.367        [0.35,0.32]   10.00 True
+     9  committed-warm   B              -    20    14    1   0.006   0.037   0.154  10   12.956        [0.37,0.27]   10.00 True
+    10  committed-warm   B              -    22    14    1   0.000   0.026   0.137  12   25.616        [0.32,0.25]   10.00 True
+    11  committed-forced B              -    24    14    1   0.000   0.002   0.211  12  214.635        [0.34,0.33]   10.00 True
+    12  committed-forced B              -    26    14    1   0.000   0.001   0.269  12  312.805        [0.34,0.31]   10.00 True
+    13  committed-forced B              -    28    14    1   0.000   0.007   0.326  12   17.488        [0.33,0.28]   10.00 True
+    14  free             B              -    30    14    1   0.000   0.008   0.255  12    3.916        [0.24,0.32]   10.00 True
+    15  free             B              -    32    14    1   0.000   0.014   0.200  12    3.649        [0.21,0.32]   10.00 True
+    16  committed-warm   A      EI:48->13    34    30    2   0.000   0.000   0.008  30 1000.000        [0.32,0.33]   10.00 True
+    17  committed-warm   A              -    36    30    2   0.000   0.002   0.042  30  312.409        [0.33,0.25]   10.00 True
+    18  committed-warm   A              -    38    30    2   0.000   0.001   0.020  30  663.465        [0.34,0.20]   10.00 True
+    19  committed-forced A              -    40    30    2   0.000   0.002   0.042  30  340.174        [0.22,0.31]   10.00 True
+    20  committed-forced A              -    42    30    2   0.000   0.004   0.205  26   35.640        [0.37,0.38]   10.00 True
+    21  committed-forced A              -    44    30    2   0.001   0.032   0.307  24   17.257        [0.34,0.35]   10.00 True
+    22  free             A              -    46    30    2   0.002   0.051   0.344  22   17.078        [0.34,0.28]   10.00 True
+    23  free             A              -    48    30    2   0.001   0.034   0.333  20   16.307        [0.26,0.31]   10.00 True
+    24  committed-warm   B      EI:72->15    50    46    2   0.000   0.007   0.260  42   77.484        [0.33,0.36]    7.62 True
+    25  committed-warm   B              -    52    46    2   0.000   0.007   0.331  44  108.973        [0.32,0.37]   10.00 True
+    26  committed-warm   B              -    54    46    2   0.000   0.003   0.306  42  196.961        [0.35,0.38]   10.00 True
+    27  committed-forced B              -    56    46    2   0.000   0.001   0.254  44  293.075        [0.35,0.34]   10.00 True
+    round= 8 JUMP criterion=EI active_score=0.0359 target_ei=0.09859 runner_up_ei=0.08632 candidates=16
+    round=16 JUMP criterion=EI active_score=0.01452 target_ei=0.05166 runner_up_ei=0.03559 candidates=38
+    round=24 JUMP criterion=EI active_score=0.01224 target_ei=0.02737 runner_up_ei=0.02737 candidates=59
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip1/seed_0156/
+      branch-KG    regret=0.1015  jumps=3  first@9  reachedB=1  t=30.8s
+      weighted-KG  regret=0.2858  jumps=3  first@8  reachedB=1  t=30.3s
+  seed 11/20 (seed=173)
+      chain        regret=0.3284  jumps=0  first@-1  reachedB=1  t=14.4s
+      branch-EI    regret=0.3458  jumps=4  first@5  reachedB=1  t=14.0s
+      weighted-EI  regret=0.1053  jumps=3  first@5  reachedB=1  t=18.6s
+    --- per-round diagnostics  flip=1.0 seed=173 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.36,0.31]    4.46 True
+     1  warmup           B              -     4     0    0     nan     nan     nan   0    4.008        [0.33,0.35]    4.65 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    5.125        [0.33,0.32]    1.65 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0   21.371        [0.33,0.32]    6.20 True
+     4  warmup           B              -    10     0    0     nan     nan     nan   0    2.243        [0.33,0.33]    0.10 True
+     5  committed-warm   A      EI:13->10    12     8    1   0.001   0.020   0.031   8   38.421        [0.31,0.35]   10.00 True
+     6  committed-warm   A              -    14     8    1   0.001   0.016   0.060   8   16.589        [0.31,0.37]   10.00 True
+     7  committed-warm   A              -    16     8    1   0.005   0.053   0.131   6    4.652        [0.29,0.31]   10.00 True
+     8  committed-forced A              -    18     8    1   0.000   0.006   0.024   8    1.951        [0.29,0.33]   10.00 True
+     9  committed-forced A              -    20     8    1   0.000   0.001   0.006   8    3.839        [0.29,0.28]   10.00 True
+    10  committed-forced A              -    22     8    1   0.000   0.002   0.003   8    4.215        [0.22,0.45]   10.00 True
+    11  free             A              -    24     8    1   0.000   0.005   0.012   8    1.702        [0.18,0.45]   10.00 True
+    12  committed-warm   B       EI:36->9    26    22    2   0.002   0.051   0.115  20   17.804        [0.33,0.33]   10.00 True
+    13  committed-warm   B              -    28    22    2   0.012   0.063   0.228  18   14.072        [0.33,0.32]   10.00 True
+    14  committed-warm   B              -    30    22    2   0.002   0.027   0.153  16   12.775        [0.38,0.30]   10.00 True
+    15  committed-forced B              -    32    22    2   0.000   0.007   0.285  16   23.066        [0.37,0.28]   10.00 True
+    16  committed-forced B              -    34    22    2   0.000   0.000   0.291  18   65.877        [0.31,0.39]   10.00 True
+    17  committed-forced B              -    36    22    2   0.000   0.000   0.320  20  421.171        [0.37,0.39]   10.00 True
+    18  free             B              -    38    22    2   0.000   0.000   0.247  20  108.190        [0.41,0.35]   10.00 True
+    19  free             B              -    40    22    2   0.000   0.001   0.293  20   26.612        [0.40,0.36]   10.00 True
+    20  free             B              -    42    22    2   0.000   0.000   0.326  20   22.811        [0.34,0.38]   10.00 True
+    21  free             B              -    44    22    2   0.000   0.000   0.277  20   36.624        [0.31,0.37]   10.00 True
+    22  committed-warm   A       EI:66->5    46    42    3   0.001   0.010   0.261  38   87.251        [0.35,0.28]   10.00 True
+    23  committed-warm   A              -    48    42    3   0.001   0.012   0.247  38   75.978        [0.35,0.27]   10.00 True
+    24  committed-warm   A              -    50    42    3   0.002   0.019   0.272  38   49.542        [0.39,0.23]   10.00 True
+    25  committed-forced A              -    52    42    3   0.000   0.013   0.115  40   54.948        [0.36,0.26]   10.00 True
+    26  committed-forced A              -    54    42    3   0.000   0.022   0.125  38   38.303        [0.30,0.27]   10.00 True
+    27  committed-forced A              -    56    42    3   0.000   0.016   0.141  38   37.531        [0.24,0.27]   10.00 True
+    round= 5 JUMP criterion=EI active_score=0.006386 target_ei=0.01864 runner_up_ei=0.01821 candidates=10
+    round=12 JUMP criterion=EI active_score=0.01564 target_ei=0.06786 runner_up_ei=0.05461 candidates=25
+    round=22 JUMP criterion=EI active_score=0.007116 target_ei=0.01874 runner_up_ei=0.01874 candidates=53
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip1/seed_0173/
+      branch-KG    regret=0.2861  jumps=4  first@5  reachedB=1  t=32.7s
+      weighted-KG  regret=0.1434  jumps=3  first@5  reachedB=1  t=32.7s
+  seed 12/20 (seed=190)
+      chain        regret=0.0952  jumps=0  first@-1  reachedB=1  t=13.0s
+      branch-EI    regret=0.1397  jumps=3  first@7  reachedB=1  t=14.4s
+      weighted-EI  regret=0.0844  jumps=3  first@7  reachedB=1  t=13.3s
+    --- per-round diagnostics  flip=1.0 seed=190 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           A              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.33]    1.28 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0    1.310        [0.35,0.35]   10.00 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    3.194        [0.35,0.33]   10.00 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0    1.301        [0.35,0.34]   10.00 True
+     4  warmup           B              -    10     0    0     nan     nan     nan   0    7.361        [0.32,0.31]   10.00 True
+     5  free             B              -    12     0    0     nan     nan     nan   0   45.831        [0.31,0.32]   10.00 True
+     6  free             B              -    14     0    0     nan     nan     nan   0   12.994        [0.27,0.32]   10.00 True
+     7  committed-warm   B       EI:20->3    16    12    1   0.001   0.041   0.154  10   13.810        [0.33,0.32]   10.00 True
+     8  committed-warm   B              -    18    12    1   0.013   0.084   0.184   8   10.045        [0.28,0.35]   10.00 True
+     9  committed-warm   B              -    20    12    1   0.021   0.023   0.080  12   32.259        [0.39,0.27]   10.00 True
+    10  committed-forced B              -    22    12    1   0.023   0.046   0.120  10   12.144        [0.35,0.26]   10.00 True
+    11  committed-forced B              -    24    12    1   0.008   0.035   0.054  12   21.475        [0.28,0.30]   10.00 True
+    12  committed-forced B              -    26    12    1   0.011   0.065   0.088  12   11.372        [0.31,0.24]   10.00 True
+    13  free             B              -    28    12    1   0.014   0.042   0.081  12    8.349        [0.27,0.25]   10.00 True
+    14  committed-warm   A       EI:40->5    30    14    1   0.026   0.051   0.175  10    7.383        [0.39,0.25]   10.00 True
+    15  committed-warm   A              -    32    26    2   0.001   0.027   0.300  18   24.873        [0.22,0.40]   10.00 True
+    16  committed-warm   A              -    34    26    2   0.000   0.004   0.324  20   40.905        [0.22,0.45]   10.00 True
+    17  committed-forced A              -    36    26    2   0.000   0.000   0.143  24  236.922        [0.36,0.36]   10.00 True
+    18  committed-forced A              -    38    26    2   0.000   0.001   0.180  24   39.587        [0.29,0.39]   10.00 True
+    19  committed-forced A              -    40    26    2   0.000   0.000   0.162  24   53.416        [0.33,0.38]   10.00 True
+    20  free             A              -    42    26    2   0.000   0.001   0.209  22   28.234        [0.29,0.39]   10.00 True
+    21  committed-warm   A       EI:63->7    44    38    2   0.002   0.008   0.183  32   70.150        [0.37,0.28]   10.00 True
+    22  committed-warm   A              -    46    38    2   0.004   0.012   0.237  30   38.485        [0.34,0.29]   10.00 True
+    23  committed-warm   A              -    48    38    2   0.005   0.048   0.204  30   17.977        [0.36,0.28]   10.00 True
+    24  committed-forced A              -    50    38    2   0.006   0.022   0.310  28   23.693        [0.27,0.32]   10.00 True
+    25  committed-forced A              -    52    38    2   0.002   0.055   0.359  28   12.005        [0.21,0.38]   10.00 True
+    26  committed-forced A              -    54    38    2   0.001   0.046   0.351  22    7.009        [0.21,0.35]   10.00 True
+    27  free             A              -    56    38    2   0.005   0.035   0.344  28    8.935        [0.21,0.34]   10.00 True
+    round= 7 JUMP criterion=EI active_score=0.03805 target_ei=0.131 runner_up_ei=0.1303 candidates=14
+    round=14 JUMP criterion=EI active_score=0.01421 target_ei=0.1146 runner_up_ei=0.08464 candidates=34
+    round=21 JUMP criterion=EI active_score=0.005591 target_ei=0.05543 runner_up_ei=0.05543 candidates=54
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip1/seed_0190/
+      branch-KG    regret=0.2343  jumps=3  first@7  reachedB=1  t=29.2s
+      weighted-KG  regret=0.0623  jumps=3  first@7  reachedB=1  t=30.0s
+  seed 13/20 (seed=207)
+      chain        regret=0.2874  jumps=0  first@-1  reachedB=1  t=13.0s
+      branch-EI    regret=0.0716  jumps=3  first@7  reachedB=1  t=16.1s
+      weighted-EI  regret=0.3580  jumps=3  first@7  reachedB=1  t=19.6s
+    --- per-round diagnostics  flip=1.0 seed=207 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.32,0.36]    3.69 True
+     1  warmup           B              -     4     0    0     nan     nan     nan   0    1.341        [0.34,0.38]    8.17 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0   40.240        [0.34,0.33]    4.59 True
+     3  warmup           B              -     8     0    0     nan     nan     nan   0    2.662        [0.35,0.36]   10.00 True
+     4  warmup           A              -    10     0    0     nan     nan     nan   0   88.691        [0.34,0.36]    7.19 True
+     5  free             A              -    12     0    0     nan     nan     nan   0  348.184        [0.36,0.37]   10.00 True
+     6  free             A              -    14     0    0     nan     nan     nan   0    4.523        [0.34,0.43]   10.00 True
+     7  committed-warm   B       EI:19->4    16    12    1   0.009   0.021   0.101  10   61.099        [0.33,0.33]    0.10 True
+     8  committed-warm   B              -    18    12    1   0.012   0.020   0.045  12   45.939        [0.29,0.38]   10.00 True
+     9  committed-warm   B              -    20    12    1   0.008   0.019   0.110  10   32.054        [0.28,0.36]   10.00 True
+    10  committed-forced B              -    22    12    1   0.020   0.047   0.095  12   19.568        [0.32,0.35]   10.00 True
+    11  committed-forced B              -    24    12    1   0.035   0.056   0.124  10   10.943        [0.31,0.38]   10.00 True
+    12  committed-forced B              -    26    12    1   0.008   0.106   0.150   6    6.664        [0.32,0.32]   10.00 True
+    13  free             B              -    28    12    1   0.000   0.020   0.322   8    4.466        [0.32,0.30]   10.00 True
+    14  free             B              -    30    12    1   0.002   0.033   0.285   8    3.504        [0.28,0.22]   10.00 True
+    15  free             B              -    32    12    1   0.000   0.014   0.347   8    3.445        [0.32,0.16]   10.00 True
+    16  free             B              -    34    12    1   0.001   0.028   0.293   8    3.426        [0.29,0.17]   10.00 True
+    17  committed-warm   A       EI:50->1    36    32    2   0.002   0.017   0.126  28   54.714        [0.36,0.28]   10.00 True
+    18  committed-warm   A              -    38    32    2   0.003   0.018   0.109  28   47.260        [0.38,0.25]   10.00 True
+    19  committed-warm   A              -    40    32    2   0.000   0.010   0.128  26   60.672        [0.32,0.27]   10.00 True
+    20  committed-forced A              -    42    32    2   0.000   0.044   0.096  32   19.212        [0.33,0.36]    2.89 True
+    21  committed-forced A              -    44    32    2   0.000   0.020   0.106  30   26.197        [0.28,0.37]   10.00 True
+    22  committed-forced A              -    46    32    2   0.000   0.010   0.118  28   30.792        [0.43,0.13]   10.00 True
+    23  free             A              -    48    32    2   0.000   0.042   0.103  30   17.900        [0.41,0.12]   10.00 True
+    24  committed-warm   A       EI:70->2    50    46    2   0.001   0.012   0.317  40   57.585        [0.35,0.25]   10.00 True
+    25  committed-warm   A              -    52    46    2   0.002   0.028   0.367  32   22.611        [0.36,0.22]   10.00 True
+    26  committed-warm   A              -    54    46    2   0.000   0.038   0.365  28   22.822        [0.13,0.42]   10.00 True
+    27  committed-forced A              -    56    46    2   0.000   0.071   0.351  32   13.557        [0.38,0.16]   10.00 True
+    round= 7 JUMP criterion=EI active_score=0.02726 target_ei=0.107 runner_up_ei=0.07463 candidates=14
+    round=17 JUMP criterion=EI active_score=0.01696 target_ei=0.04361 runner_up_ei=0.04361 candidates=39
+    round=24 JUMP criterion=EI active_score=0.01506 target_ei=0.0481 runner_up_ei=0.04696 candidates=64
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip1/seed_0207/
+      branch-KG    regret=0.2872  jumps=3  first@7  reachedB=1  t=27.7s
+      weighted-KG  regret=0.3321  jumps=3  first@7  reachedB=1  t=30.4s
+  seed 14/20 (seed=224)
+      chain        regret=0.2858  jumps=0  first@-1  reachedB=1  t=10.0s
+      branch-EI    regret=0.2917  jumps=3  first@8  reachedB=1  t=14.5s
+      weighted-EI  regret=0.3812  jumps=3  first@8  reachedB=1  t=15.4s
+    --- per-round diagnostics  flip=1.0 seed=224 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.35]    3.30 True
+     1  warmup           B              -     4     0    0     nan     nan     nan   0    7.212        [0.33,0.34]    3.30 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0   14.862        [0.36,0.32]    5.25 True
+     3  warmup           B              -     8     0    0     nan     nan     nan   0    2.168        [0.37,0.31]    6.54 True
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    3.088        [0.37,0.38]    7.52 True
+     5  free             A              -    12     0    0     nan     nan     nan   0    1.482        [0.38,0.39]   10.00 True
+     6  free             A              -    14     0    0     nan     nan     nan   0    3.474        [0.39,0.33]   10.00 True
+     7  free             A              -    16     0    0     nan     nan     nan   0    7.290        [0.43,0.28]   10.00 True
+     8  committed-warm   A      EI:23->14    18    14    1   0.003   0.010   0.031  14   68.944        [0.28,0.38]   10.00 True
+     9  committed-warm   A              -    20    14    1   0.001   0.009   0.035  14   58.930        [0.26,0.39]   10.00 True
+    10  committed-warm   A              -    22    14    1   0.007   0.032   0.085  14   11.812        [0.26,0.42]   10.00 True
+    11  committed-forced A              -    24    14    1   0.004   0.101   0.204   6    5.456        [0.19,0.45]   10.00 True
+    12  committed-forced A              -    26    14    1   0.001   0.093   0.241   8    4.143        [0.18,0.39]   10.00 True
+    13  committed-forced A              -    28    14    1   0.001   0.100   0.227   6    4.330        [0.24,0.35]   10.00 True
+    14  free             A              -    30    14    1   0.001   0.069   0.186  10    3.018        [0.24,0.30]   10.00 True
+    15  committed-warm   B      EI:45->11    32    28    2   0.000   0.010   0.310  26   90.227        [0.33,0.29]   10.00 True
+    16  committed-warm   B              -    34    28    2   0.000   0.006   0.309  26  118.641        [0.33,0.29]   10.00 True
+    17  committed-warm   B              -    36    28    2   0.000   0.006   0.261  24   97.264        [0.34,0.34]   10.00 True
+    18  committed-forced B              -    38    28    2   0.000   0.002   0.267  26  191.908        [0.35,0.38]   10.00 True
+    19  committed-forced B              -    40    28    2   0.000   0.003   0.326  26  149.531        [0.39,0.34]   10.00 True
+    20  committed-forced B              -    42    28    2   0.000   0.003   0.251  26  100.416        [0.35,0.35]   10.00 True
+    21  free             B              -    44    28    2   0.000   0.001   0.331  26  245.023        [0.35,0.35]   10.00 True
+    22  free             B              -    46    28    2   0.000   0.000   0.350  26  636.715        [0.44,0.37]   10.00 True
+    23  committed-warm   A      EI:68->14    48    30    2   0.000   0.005   0.031  30   96.143        [0.23,0.31]   10.00 True
+    24  committed-warm   A              -    50    44    3   0.000   0.006   0.323  40   87.053        [0.23,0.40]   10.00 True
+    25  committed-warm   A              -    52    44    3   0.000   0.007   0.337  40   76.573        [0.29,0.38]   10.00 True
+    26  committed-forced A              -    54    44    3   0.000   0.007   0.242  42   71.827        [0.28,0.41]   10.00 True
+    27  committed-forced A              -    56    44    3   0.000   0.009   0.330  34   66.098        [0.28,0.43]   10.00 True
+    round= 8 JUMP criterion=EI active_score=0.02058 target_ei=0.07543 runner_up_ei=0.06423 candidates=16
+    round=15 JUMP criterion=EI active_score=0.01529 target_ei=0.0438 runner_up_ei=0.0438 candidates=33
+    round=23 JUMP criterion=EI active_score=0.007381 target_ei=0.06194 runner_up_ei=0.06194 candidates=57
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip1/seed_0224/
+      branch-KG    regret=0.2956  jumps=3  first@8  reachedB=1  t=28.0s
+      weighted-KG  regret=0.3191  jumps=3  first@8  reachedB=1  t=29.2s
+  seed 15/20 (seed=241)
+      chain        regret=0.0982  jumps=0  first@-1  reachedB=1  t=14.3s
+      branch-EI    regret=0.3206  jumps=2  first@10  reachedB=1  t=23.4s
+      weighted-EI  regret=0.3975  jumps=3  first@8  reachedB=1  t=13.5s
+    --- per-round diagnostics  flip=1.0 seed=241 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           A              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.31]    2.20 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0   11.598        [0.33,0.35]    3.91 True
+     2  warmup           B              -     6     0    0     nan     nan     nan   0    2.480        [0.30,0.38]    5.99 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0    8.912        [0.37,0.30]   10.00 True
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    2.036        [0.36,0.39]   10.00 True
+     5  free             A              -    12     0    0     nan     nan     nan   0    5.941        [0.42,0.36]   10.00 True
+     6  free             A              -    14     0    0     nan     nan     nan   0    1.329        [0.37,0.37]   10.00 True
+     7  free             A              -    16     0    0     nan     nan     nan   0    1.432        [0.37,0.37]   10.00 True
+     8  committed-warm   B      EI:24->15    18    14    1   0.001   0.008   0.154  10   95.292        [0.33,0.34]    2.89 True
+     9  committed-warm   B              -    20    14    1   0.014   0.034   0.310  10   10.982        [0.30,0.31]   10.00 True
+    10  committed-warm   B              -    22    14    1   0.004   0.020   0.233  10    7.043        [0.30,0.27]   10.00 True
+    11  committed-forced B              -    24    14    1   0.000   0.002   0.111  12   39.820        [0.26,0.34]   10.00 True
+    12  committed-forced B              -    26    14    1   0.000   0.000   0.039  14  148.930        [0.20,0.40]   10.00 True
+    13  committed-forced B              -    28    14    1   0.000   0.000   0.053  14   75.751        [0.18,0.43]   10.00 True
+    14  free             B              -    30    14    1   0.000   0.000   0.073  14   13.648        [0.17,0.44]   10.00 True
+    15  committed-warm   A      EI:44->14    32    28    1   0.003   0.012   0.324  24   71.342        [0.34,0.30]   10.00 True
+    16  committed-warm   A              -    34    28    1   0.004   0.018   0.364  24   45.618        [0.28,0.34]   10.00 True
+    17  committed-warm   A              -    36    28    1   0.002   0.033   0.344  24   22.313        [0.26,0.39]   10.00 True
+    18  committed-forced A              -    38    28    1   0.000   0.040   0.256  20   12.038        [0.24,0.32]   10.00 True
+    19  committed-forced A              -    40    28    1   0.001   0.049   0.287  24   12.597        [0.14,0.39]   10.00 True
+    20  committed-forced A              -    42    28    1   0.002   0.052   0.303  24   13.542        [0.20,0.31]   10.00 True
+    21  free             A              -    44    28    1   0.001   0.030   0.334  24   17.413        [0.16,0.29]   10.00 True
+    22  committed-warm   B       EI:65->7    46    42    2   0.000   0.011   0.297  38   84.470        [0.29,0.37]   10.00 True
+    23  committed-warm   B              -    48    42    2   0.001   0.016   0.241  38   49.312        [0.27,0.36]   10.00 True
+    24  committed-warm   B              -    50    42    2   0.003   0.011   0.118  38   88.006        [0.24,0.34]   10.00 True
+    25  committed-forced B              -    52    42    2   0.001   0.018   0.222  34   28.282        [0.19,0.36]   10.00 True
+    26  committed-forced B              -    54    42    2   0.000   0.002   0.122  40   45.069        [0.33,0.30]   10.00 True
+    27  committed-forced B              -    56    42    2   0.000   0.000   0.088  42  100.724        [0.30,0.41]   10.00 True
+    round= 8 JUMP criterion=EI active_score=0.02006 target_ei=0.09014 runner_up_ei=0.08233 candidates=16
+    round=15 JUMP criterion=EI active_score=0.01771 target_ei=0.07849 runner_up_ei=0.06867 candidates=33
+    round=22 JUMP criterion=EI active_score=0.01026 target_ei=0.04403 runner_up_ei=0.03838 candidates=54
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip1/seed_0241/
+      branch-KG    regret=0.3137  jumps=3  first@10  reachedB=1  t=32.6s
+      weighted-KG  regret=0.2864  jumps=3  first@8  reachedB=1  t=30.7s
+  seed 16/20 (seed=258)
+      chain        regret=0.0098  jumps=0  first@-1  reachedB=1  t=13.4s
+      branch-EI    regret=0.0784  jumps=3  first@7  reachedB=1  t=13.9s
+      weighted-EI  regret=0.1138  jumps=4  first@6  reachedB=1  t=15.9s
+    --- per-round diagnostics  flip=1.0 seed=258 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           A              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.33]    0.10 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0    1.205        [0.34,0.30]    2.85 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    2.217        [0.33,0.38]    8.25 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0    1.223        [0.32,0.33]   10.00 True
+     4  warmup           B              -    10     0    0     nan     nan     nan   0  103.870        [0.33,0.35]    3.42 True
+     5  free             B              -    12     0    0     nan     nan     nan   0  649.211        [0.34,0.37]    7.51 True
+     6  committed-warm   B       EI:16->9    14    10    1   0.000   0.031   0.129   8   10.085        [0.27,0.41]   10.00 True
+     7  committed-warm   B              -    16    10    1   0.003   0.066   0.213   6    4.963        [0.30,0.39]   10.00 True
+     8  committed-warm   B              -    18    10    1   0.012   0.085   0.153   6    8.999        [0.36,0.35]   10.00 True
+     9  committed-forced B              -    20    10    1   0.025   0.076   0.208   8   11.698        [0.38,0.34]   10.00 True
+    10  committed-forced B              -    22    10    1   0.018   0.053   0.203   8    8.544        [0.31,0.30]   10.00 True
+    11  committed-forced B              -    24    10    1   0.017   0.056   0.154   8    5.771        [0.27,0.31]   10.00 True
+    12  free             B              -    26    10    1   0.012   0.063   0.257   8    3.886        [0.26,0.31]   10.00 True
+    13  committed-warm   A      EI:39->15    28    24    2   0.000   0.036   0.364  16   28.127        [0.28,0.31]   10.00 True
+    14  committed-warm   A              -    30    24    2   0.000   0.019   0.317  16   51.802        [0.25,0.31]   10.00 True
+    15  committed-warm   A              -    32    24    2   0.000   0.038   0.359  16   20.149        [0.32,0.20]   10.00 True
+    16  committed-forced A              -    34    24    2   0.000   0.019   0.326  20   31.832        [0.19,0.38]   10.00 True
+    17  committed-forced A              -    36    24    2   0.000   0.009   0.291  20   48.199        [0.16,0.46]   10.00 True
+    18  committed-forced A              -    38    24    2   0.000   0.009   0.264  22   60.705        [0.15,0.46]   10.00 True
+    19  free             A              -    40    24    2   0.000   0.010   0.265  22   36.735        [0.15,0.49]   10.00 True
+    20  committed-warm   A       EI:59->6    42    38    3   0.000   0.009   0.095  38   72.889        [0.33,0.31]   10.00 True
+    21  committed-warm   A              -    44    38    3   0.001   0.028   0.255  36   23.892        [0.36,0.25]   10.00 True
+    22  committed-warm   A              -    46    38    3   0.001   0.052   0.293  30   14.451        [0.41,0.23]   10.00 True
+    23  committed-forced A              -    48    38    3   0.000   0.031   0.312  30   23.589        [0.36,0.26]   10.00 True
+    24  committed-forced A              -    50    38    3   0.000   0.024   0.281  32   32.972        [0.33,0.38]   10.00 True
+    25  committed-forced A              -    52    38    3   0.000   0.027   0.333  34   25.101        [0.32,0.36]   10.00 True
+    26  free             A              -    54    38    3   0.000   0.031   0.319  32   31.591        [0.30,0.31]   10.00 True
+    27  committed-warm   A      EI:79->66    56    52    4   0.000   0.013   0.336  42   68.523        [0.39,0.26]   10.00 True
+    round= 6 JUMP criterion=EI active_score=0.06661 target_ei=0.1334 runner_up_ei=0.1155 candidates=12
+    round=13 JUMP criterion=EI active_score=0.02118 target_ei=0.05829 runner_up_ei=0.05434 candidates=29
+    round=20 JUMP criterion=EI active_score=0.01091 target_ei=0.06024 runner_up_ei=0.05739 candidates=48
+    round=27 JUMP criterion=EI active_score=0.0114 target_ei=0.02998 runner_up_ei=0.02993 candidates=72
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip1/seed_0258/
+      branch-KG    regret=0.0614  jumps=3  first@7  reachedB=1  t=28.7s
+      weighted-KG  regret=0.0038  jumps=4  first@6  reachedB=1  t=38.4s
+  seed 17/20 (seed=275)
+      chain        regret=0.2858  jumps=0  first@-1  reachedB=1  t=12.3s
+      branch-EI    regret=0.2858  jumps=4  first@6  reachedB=1  t=14.8s
+      weighted-EI  regret=0.2227  jumps=3  first@8  reachedB=1  t=13.8s
+    --- per-round diagnostics  flip=1.0 seed=275 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.34,0.34]    7.32 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0   12.687        [0.35,0.33]   10.00 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    2.427        [0.34,0.33]    1.05 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0    1.521        [0.33,0.35]    5.92 True
+     4  warmup           B              -    10     0    0     nan     nan     nan   0   57.633        [0.33,0.33]   10.00 True
+     5  free             B              -    12     0    0     nan     nan     nan   0  100.032        [0.24,0.40]   10.00 True
+     6  free             B              -    14     0    0     nan     nan     nan   0    1.771        [0.28,0.37]   10.00 True
+     7  free             B              -    16     0    0     nan     nan     nan   0    1.756        [0.25,0.35]   10.00 True
+     8  committed-warm   A       EI:24->4    18    14    1   0.001   0.013   0.296  10   27.646        [0.28,0.34]   10.00 True
+     9  committed-warm   A              -    20    14    1   0.009   0.050   0.163   8    7.628        [0.25,0.33]   10.00 True
+    10  committed-warm   A              -    22    14    1   0.004   0.033   0.207  10    5.254        [0.25,0.32]   10.00 True
+    11  committed-forced A              -    24    14    1   0.008   0.055   0.135   8    7.911        [0.25,0.30]   10.00 True
+    12  committed-forced A              -    26    14    1   0.002   0.017   0.245  10    4.089        [0.15,0.37]   10.00 True
+    13  committed-forced A              -    28    14    1   0.000   0.001   0.211  10    4.726        [0.42,0.25]   10.00 True
+    14  free             A              -    30    14    1   0.001   0.010   0.261  10    1.675        [0.43,0.25]   10.00 True
+    15  committed-warm   B      EI:45->17    32    28    2   0.000   0.002   0.292  22  325.681        [0.31,0.32]   10.00 True
+    16  committed-warm   B              -    34    28    2   0.000   0.001   0.314  22  702.010        [0.41,0.30]   10.00 True
+    17  committed-warm   B              -    36    28    2   0.000   0.001   0.333  22  330.924        [0.41,0.29]   10.00 True
+    18  committed-forced B              -    38    28    2   0.000   0.000   0.335  22  677.608        [0.44,0.29]   10.00 True
+    19  committed-forced B              -    40    28    2   0.000   0.004   0.352  20   50.684        [0.41,0.29]   10.00 True
+    20  committed-forced B              -    42    28    2   0.000   0.001   0.366  22   16.577        [0.44,0.29]   10.00 True
+    21  free             B              -    44    28    2   0.000   0.002   0.364  22    7.692        [0.39,0.27]   10.00 True
+    22  committed-warm   A      EI:64->12    46    42    2   0.001   0.015   0.107  40   56.510        [0.30,0.36]   10.00 True
+    23  committed-warm   A              -    48    42    2   0.000   0.021   0.291  36   23.459        [0.21,0.38]   10.00 True
+    24  committed-warm   A              -    50    42    2   0.000   0.011   0.350  30   13.783        [0.19,0.40]   10.00 True
+    25  committed-forced A              -    52    42    2   0.000   0.024   0.281  26   12.154        [0.20,0.34]   10.00 True
+    26  committed-forced A              -    54    42    2   0.000   0.021   0.239  26    9.209        [0.28,0.24]   10.00 True
+    27  committed-forced A              -    56    42    2   0.000   0.016   0.269  26    8.960        [0.28,0.23]   10.00 True
+    round= 8 JUMP criterion=EI active_score=0.03612 target_ei=0.08389 runner_up_ei=0.07536 candidates=16
+    round=15 JUMP criterion=EI active_score=0.01305 target_ei=0.06012 runner_up_ei=0.05653 candidates=36
+    round=22 JUMP criterion=EI active_score=0.004993 target_ei=0.04517 runner_up_ei=0.04052 candidates=53
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip1/seed_0275/
+      branch-KG    regret=0.2858  jumps=4  first@6  reachedB=1  t=31.9s
+      weighted-KG  regret=0.0726  jumps=3  first@8  reachedB=1  t=29.7s
+  seed 18/20 (seed=292)
+      chain        regret=0.1854  jumps=0  first@-1  reachedB=1  t=12.4s
+      branch-EI    regret=0.3097  jumps=3  first@7  reachedB=1  t=11.8s
+      weighted-EI  regret=0.2858  jumps=3  first@7  reachedB=1  t=12.9s
+    --- per-round diagnostics  flip=1.0 seed=292 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           A              -     2     0    0     nan     nan     nan   0    1.000        [0.35,0.33]    8.94 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0    1.299        [0.36,0.34]   10.00 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    1.067        [0.37,0.37]   10.00 True
+     3  warmup           B              -     8     0    0     nan     nan     nan   0   33.986        [0.34,0.33]    3.96 True
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    7.270        [0.32,0.42]   10.00 True
+     5  free             A              -    12     0    0     nan     nan     nan   0    2.448        [0.32,0.45]   10.00 True
+     6  free             A              -    14     0    0     nan     nan     nan   0    1.680        [0.35,0.44]   10.00 True
+     7  committed-warm   A      EI:19->14    16    12    1   0.012   0.266   0.341   2    3.938        [0.32,0.40]   10.00 True
+     8  committed-warm   A              -    18    12    1   0.003   0.242   0.294   2    3.455        [0.32,0.43]   10.00 True
+     9  committed-warm   A              -    20    12    1   0.000   0.156   0.335   2    3.220        [0.32,0.41]   10.00 True
+    10  committed-forced A              -    22    12    1   0.000   0.087   0.338   6    4.000        [0.34,0.43]   10.00 True
+    11  committed-forced A              -    24    12    1   0.000   0.047   0.248   8    5.324        [0.35,0.44]   10.00 True
+    12  committed-forced A              -    26    12    1   0.000   0.057   0.284   8    3.521        [0.34,0.45]   10.00 True
+    13  free             A              -    28    12    1   0.000   0.050   0.225   8    3.629        [0.34,0.40]   10.00 True
+    14  committed-warm   B       EI:40->6    30    26    2   0.002   0.005   0.061  26  155.761        [0.33,0.32]   10.00 True
+    15  committed-warm   B              -    32    26    2   0.002   0.008   0.157  24   62.783        [0.40,0.31]   10.00 True
+    16  committed-warm   B              -    34    26    2   0.000   0.001   0.094  26  193.585        [0.40,0.35]   10.00 True
+    17  committed-forced B              -    36    26    2   0.000   0.000   0.201  24  998.670        [0.38,0.38]   10.00 True
+    18  committed-forced B              -    38    26    2   0.000   0.000   0.117  24 1000.000        [0.39,0.36]   10.00 True
+    19  committed-forced B              -    40    26    2   0.000   0.000   0.176  24 1000.000        [0.39,0.35]   10.00 True
+    20  free             B              -    42    26    2   0.000   0.000   0.114  24 1000.000        [0.38,0.35]   10.00 True
+    21  committed-warm   A      EI:61->22    44    40    3   0.001   0.010   0.140  38   93.871        [0.36,0.32]   10.00 True
+    22  committed-warm   A              -    46    40    3   0.000   0.033   0.276  36   27.574        [0.39,0.35]   10.00 True
+    23  committed-warm   A              -    48    40    3   0.000   0.061   0.345  36   13.332        [0.38,0.39]   10.00 True
+    24  committed-forced A              -    50    40    3   0.000   0.030   0.260  26   16.587        [0.43,0.32]   10.00 True
+    25  committed-forced A              -    52    40    3   0.000   0.025   0.198  28   20.945        [0.36,0.28]   10.00 True
+    26  committed-forced A              -    54    40    3   0.000   0.019   0.294  26   15.960        [0.34,0.28]   10.00 True
+    27  free             A              -    56    40    3   0.000   0.014   0.364  26   11.580        [0.32,0.28]   10.00 True
+    round= 7 JUMP criterion=EI active_score=0.03035 target_ei=0.09209 runner_up_ei=0.07631 candidates=14
+    round=14 JUMP criterion=EI active_score=0.006574 target_ei=0.08167 runner_up_ei=0.08049 candidates=30
+    round=21 JUMP criterion=EI active_score=0.003158 target_ei=0.1027 runner_up_ei=0.08218 candidates=54
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip1/seed_0292/
+      branch-KG    regret=0.3151  jumps=3  first@7  reachedB=1  t=26.6s
+      weighted-KG  regret=0.0202  jumps=3  first@7  reachedB=1  t=33.2s
+  seed 19/20 (seed=309)
+      chain        regret=0.0642  jumps=0  first@-1  reachedB=1  t=14.5s
+      branch-EI    regret=0.3061  jumps=3  first@7  reachedB=1  t=14.4s
+      weighted-EI  regret=0.2968  jumps=3  first@6  reachedB=1  t=17.2s
+    --- per-round diagnostics  flip=1.0 seed=309 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           A              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.32]    2.58 True
+     1  warmup           B              -     4     0    0     nan     nan     nan   0   35.793        [0.33,0.36]    3.94 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    1.900        [0.34,0.32]   10.00 True
+     3  warmup           B              -     8     0    0     nan     nan     nan   0    5.400        [0.31,0.40]   10.00 True
+     4  warmup           B              -    10     0    0     nan     nan     nan   0    1.802        [0.35,0.40]   10.00 True
+     5  free             B              -    12     0    0     nan     nan     nan   0    1.679        [0.36,0.34]   10.00 True
+     6  committed-warm   B       EI:16->9    14    10    1   0.001   0.004   0.252   8   70.058        [0.33,0.31]   10.00 True
+     7  committed-warm   B              -    16    10    1   0.011   0.028   0.223   8   13.156        [0.39,0.26]   10.00 True
+     8  committed-warm   B              -    18    10    1   0.039   0.089   0.143   6    7.653        [0.36,0.30]   10.00 True
+     9  committed-forced B              -    20    10    1   0.040   0.207   0.278   2    4.237        [0.33,0.39]   10.00 True
+    10  committed-forced B              -    22    10    1   0.079   0.129   0.244   2    5.100        [0.26,0.37]   10.00 True
+    11  committed-forced B              -    24    10    1   0.102   0.122   0.272   0    4.590        [0.27,0.35]   10.00 True
+    12  free             B              -    26    10    1   0.073   0.122   0.204   4    3.315        [0.27,0.33]   10.00 True
+    13  committed-warm   A       EI:38->6    28    24    2   0.000   0.002   0.191  20  453.546        [0.31,0.35]   10.00 True
+    14  committed-warm   A              -    30    24    2   0.000   0.008   0.241  20  103.132        [0.28,0.35]   10.00 True
+    15  committed-warm   A              -    32    24    2   0.000   0.014   0.334  20   61.877        [0.25,0.43]   10.00 True
+    16  committed-forced A              -    34    24    2   0.000   0.006   0.213  20   90.701        [0.28,0.41]    5.79 True
+    17  committed-forced A              -    36    24    2   0.000   0.003   0.142  22   98.525        [0.27,0.41]   10.00 True
+    18  committed-forced A              -    38    24    2   0.000   0.001   0.104  22  170.280        [0.34,0.33]    0.10 True
+    19  free             A              -    40    24    2   0.000   0.000   0.093  24  262.805        [0.28,0.37]   10.00 True
+    20  committed-warm   B       EI:59->9    42    24    2   0.001   0.018   0.063  24   16.174        [0.27,0.31]   10.00 True
+    21  committed-warm   B              -    44    38    3   0.000   0.015   0.334  26   32.521        [0.27,0.29]   10.00 True
+    22  committed-warm   B              -    46    38    3   0.001   0.017   0.331  26   23.143        [0.34,0.25]   10.00 True
+    23  committed-forced B              -    48    38    3   0.000   0.047   0.354  24   12.057        [0.23,0.31]   10.00 True
+    24  committed-forced B              -    50    38    3   0.000   0.022   0.178  26   16.973        [0.22,0.41]   10.00 True
+    25  committed-forced B              -    52    38    3   0.000   0.008   0.105  34   33.301        [0.24,0.37]   10.00 True
+    26  free             B              -    54    38    3   0.000   0.010   0.179  28   15.940        [0.35,0.37]   10.00 True
+    27  free             B              -    56    38    3   0.000   0.009   0.124  32   18.112        [0.33,0.37]   10.00 True
+    round= 6 JUMP criterion=EI active_score=0.05085 target_ei=0.1235 runner_up_ei=0.1119 candidates=12
+    round=13 JUMP criterion=EI active_score=0.01408 target_ei=0.07061 runner_up_ei=0.04821 candidates=29
+    round=20 JUMP criterion=EI active_score=0.01335 target_ei=0.0488 runner_up_ei=0.0488 candidates=51
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip1/seed_0309/
+      branch-KG    regret=0.2677  jumps=3  first@7  reachedB=1  t=28.9s
+      weighted-KG  regret=0.3201  jumps=3  first@6  reachedB=1  t=28.9s
+  seed 20/20 (seed=326)
+      chain        regret=0.3121  jumps=0  first@-1  reachedB=0  t=13.8s
+      branch-EI    regret=0.2858  jumps=3  first@8  reachedB=1  t=13.2s
+      weighted-EI  regret=0.3205  jumps=3  first@9  reachedB=1  t=16.0s
+    --- per-round diagnostics  flip=1.0 seed=326 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit
+     0  warmup           A              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.35]    3.01 True
+     1  warmup           A              -     4     0    0     nan     nan     nan   0    1.337        [0.33,0.36]    7.81 True
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    1.106        [0.33,0.38]   10.00 True
+     3  warmup           A              -     8     0    0     nan     nan     nan   0    2.776        [0.41,0.33]   10.00 True
+     4  warmup           A              -    10     0    0     nan     nan     nan   0   18.326        [0.31,0.34]    4.90 True
+     5  free             A              -    12     0    0     nan     nan     nan   0    3.083        [0.38,0.39]   10.00 True
+     6  free             A              -    14     0    0     nan     nan     nan   0    1.540        [0.43,0.38]   10.00 True
+     7  free             A              -    16     0    0     nan     nan     nan   0    1.448        [0.40,0.35]   10.00 True
+     8  free             A              -    18     0    0     nan     nan     nan   0    1.778        [0.38,0.37]   10.00 True
+     9  committed-warm   B       EI:25->8    20    16    1   0.000   0.001   0.166  14  922.525        [0.34,0.34]   10.00 True
+    10  committed-warm   B              -    22    16    1   0.000   0.005   0.235  14  125.985        [0.33,0.34]    0.49 True
+    11  committed-warm   B              -    24    16    1   0.000   0.001   0.086  16  367.391        [0.34,0.33]    0.10 True
+    12  committed-forced B              -    26    16    1   0.000   0.000   0.047  16 1000.000        [0.35,0.34]    2.57 True
+    13  committed-forced B              -    28    16    1   0.000   0.000   0.049  16  601.270        [0.28,0.38]    7.30 True
+    14  committed-forced B              -    30    16    1   0.000   0.000   0.068  16  133.308        [0.30,0.39]    7.08 True
+    15  free             B              -    32    16    1   0.000   0.000   0.086  16   48.838        [0.26,0.42]    7.49 True
+    16  committed-warm   B      EI:47->10    34    30    2   0.001   0.002   0.035  30  336.628        [0.32,0.29]   10.00 True
+    17  committed-warm   B              -    36    30    2   0.000   0.007   0.051  30  116.441        [0.32,0.31]   10.00 True
+    18  committed-warm   B              -    38    30    2   0.000   0.015   0.079  30   55.987        [0.33,0.31]   10.00 True
+    19  committed-forced B              -    40    30    2   0.004   0.012   0.217  26   34.758        [0.34,0.32]   10.00 True
+    20  committed-forced B              -    42    30    2   0.000   0.028   0.168  22   16.685        [0.35,0.35]   10.00 True
+    21  committed-forced B              -    44    30    2   0.000   0.016   0.099  30   21.259        [0.24,0.34]   10.00 True
+    22  free             B              -    46    30    2   0.000   0.026   0.110  26   20.270        [0.12,0.43]   10.00 True
+    23  committed-warm   A      EI:67->14    48    44    3   0.000   0.009   0.175  42  107.804        [0.36,0.28]   10.00 True
+    24  committed-warm   A              -    50    44    3   0.001   0.006   0.177  42  113.724        [0.37,0.24]   10.00 True
+    25  committed-warm   A              -    52    44    3   0.000   0.004   0.249  40  143.071        [0.36,0.30]   10.00 True
+    26  committed-forced A              -    54    44    3   0.000   0.011   0.331  36   67.813        [0.34,0.35]   10.00 True
+    27  committed-forced A              -    56    44    3   0.000   0.002   0.330  32   48.079        [0.36,0.35]   10.00 True
+    round= 9 JUMP criterion=EI active_score=0.01202 target_ei=0.04784 runner_up_ei=0.02994 candidates=18
+    round=16 JUMP criterion=EI active_score=0.009956 target_ei=0.03978 runner_up_ei=0.03641 candidates=38
+    round=23 JUMP criterion=EI active_score=0.01953 target_ei=0.0403 runner_up_ei=0.0403 candidates=58
+
+      wrote 28 round plots -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/rounds/weighted-EI/flip1/seed_0326/
+      branch-KG    regret=0.2866  jumps=3  first@8  reachedB=1  t=33.3s
+      weighted-KG  regret=0.2858  jumps=3  first@9  reachedB=1  t=41.7s
+
+==================================================================
+Branch behaviour  (n=20 seeds per flip)
+==================================================================
+
+flip = 0.0
+  arm             jumps/seed  seeds jumped  median 1st  reached B  rounds in B
+  chain                 0.00        0/20           nan      20/20         0.38
+  branch-EI             3.05       20/20           8.0      20/20         0.43
+  weighted-EI           2.85       20/20           8.0      20/20         0.43
+  branch-KG             3.10       20/20           8.0      20/20         0.47
+  weighted-KG           2.85       20/20           8.0      20/20         0.40
+
+flip = 1.0
+  arm             jumps/seed  seeds jumped  median 1st  reached B  rounds in B
+  chain                 0.00        0/20           nan      19/20         0.49
+  branch-EI             3.05       20/20           7.0      20/20         0.45
+  weighted-EI           3.10       20/20           7.0      20/20         0.45
+  branch-KG             3.20       20/20           7.0      20/20         0.51
+  weighted-KG           3.05       20/20           7.0      20/20         0.50
+
+  KG jumps that overrode the EI top-ranked target:
+    flip=0.0  branch-KG       45/62  (0.73)
+    flip=0.0  weighted-KG     42/57  (0.74)
+    flip=1.0  branch-KG       52/64  (0.81)
+    flip=1.0  weighted-KG     42/61  (0.69)
+
+==================================================================
+Final incumbent regret — mean ± SE  (n=20 seeds)
+==================================================================
+
+flip = 0.0
+  chain           0.2965 ± 0.0752   median=0.2861
+  branch-EI       0.2781 ± 0.0213   median=0.2862
+  weighted-EI     0.3062 ± 0.0319   median=0.3057
+  branch-KG       0.2129 ± 0.0260   median=0.2861
+  weighted-KG     0.2277 ± 0.0308   median=0.2861
+
+flip = 1.0
+  chain           0.1480 ± 0.0271   median=0.0967
+  branch-EI       0.2410 ± 0.0245   median=0.2858
+  weighted-EI     0.2574 ± 0.0316   median=0.2859
+  branch-KG       0.2157 ± 0.0225   median=0.2767
+  weighted-KG     0.2052 ± 0.0297   median=0.2377
+
+==================================================================
+Paired Wilcoxon (arm − comparator; negative => arm wins)
+==================================================================
+
+PRIMARY   weighted-EI vs chain
+  flip=0.0:  median Δ=+0.0321  better 5/20  (worse 15)  p=0.0759  [n.s.]
+  flip=1.0:  median Δ=+0.0979  better 5/20  (worse 15)  p=0.0027  [sig]
+
+ISOLATION weighted-EI vs branch-EI
+  flip=0.0:  median Δ=-0.0012  better 10/20  (worse 10)  p=0.9854  [n.s.]
+  flip=1.0:  median Δ=+0.0351  better 9/20  (worse 11)  p=0.4980  [n.s.]
+
+PRIMARY   weighted-KG vs chain
+  flip=0.0:  median Δ=+0.0167  better 9/20  (worse 11)  p=0.7841  [n.s.]
+  flip=1.0:  median Δ=+0.0390  better 7/20  (worse 13)  p=0.1140  [n.s.]
+
+ISOLATION weighted-KG vs branch-KG
+  flip=0.0:  median Δ=+0.0220  better 8/20  (worse 12)  p=0.4524  [n.s.]
+  flip=1.0:  median Δ=+0.0113  better 10/20  (worse 10)  p=0.8124  [n.s.]
+
+CRITERION branch-KG vs branch-EI
+  flip=0.0:  median Δ=-0.0046  better 14/20  (worse 6)  p=0.0826  [n.s.]
+  flip=1.0:  median Δ=+0.0004  better 10/20  (worse 10)  p=0.5706  [n.s.]
+
+CRITERION weighted-KG vs weighted-EI
+  flip=0.0:  median Δ=-0.0438  better 11/20  (worse 9)  p=0.2305  [n.s.]
+  flip=1.0:  median Δ=-0.0484  better 14/20  (worse 6)  p=0.1140  [n.s.]
+
+Hypothesis (difference of differences): the weighted arms should win at flip=1
+and be neutral at flip=0 — conditional on the trigger actually firing (see
+the branch-behaviour table; no jump means no foreign edges to downweight).
+Saved /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/sfr_sweep.png
+
+Saved CSVs + plots in /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_sim_backtrack/

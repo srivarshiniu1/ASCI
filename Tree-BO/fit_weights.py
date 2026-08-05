@@ -9,8 +9,9 @@ Two exams
 
 ``stratified`` (secondary diagnostic)
     A single split holding out a fraction of edges from both the active-lineage
-    (``d_topo == 0``) and foreign (``d_topo > 0``) strata. Useful for checking
-    that a fit is not carried by one stratum.
+    and foreign strata (``Tree.is_lineage_edge``, the predicate the weight
+    exemption keys on — not ``d_topo == 0``). Useful for checking that a fit is
+    not carried by one stratum.
 
 When the two exams agree on the fitted parameters, that is a robustness result.
 **When they disagree, forward chaining is the criterion.**
@@ -60,6 +61,7 @@ from weights import (
 )
 from weighted_gp import (
     SIGMA_BASE,
+    _frozen_covar_module,
     fit_kernel_hyperparameters,
     laplace_model,
     predict_pair_probabilities,
@@ -92,8 +94,15 @@ _PENALTY = 1e6
 # --------------------------------------------------------------------------- #
 
 def edge_stratum(tree: Tree, edge: Edge) -> str:
-    """``LINEAGE`` if the edge sits on the active branch point, else ``FOREIGN``."""
-    return LINEAGE if tree.d_topo(edge) == 0 else FOREIGN
+    """``LINEAGE`` if the edge is the run's own history, else ``FOREIGN``.
+
+    Uses ``Tree.is_lineage_edge`` — the same predicate the weight exemption keys
+    on. It was ``d_topo(edge) == 0``, which strays from the exemption one round
+    after a backtrack (see ``Tree.is_lineage_edge``); a stratified fold that
+    splits on a different rule than the weights use would be checking that a fit
+    is not carried by one stratum while mislabelling which stratum an edge is in.
+    """
+    return LINEAGE if tree.is_lineage_edge(edge) else FOREIGN
 
 
 @dataclass(frozen=True)
@@ -275,8 +284,26 @@ class HoldoutEvaluator:
         """Hyperparameters of the last fold — the one trained on the most data."""
         return self._folds[-1].hypers
 
-    def sigma_for(self, weight_fn: WeightFunction, edges: Sequence[Edge]) -> torch.Tensor:
-        w = weight_fn(edges, self.x_B, self.tree)
+    def sigma_for(
+        self, weight_fn: WeightFunction, edges: Sequence[Edge], model
+    ) -> torch.Tensor:
+        """``σ_e`` for ``edges`` under ``weight_fn``.
+
+        ``model`` is the fold's frozen kernel, which ``ExpProductWeight`` needs
+        for ρ̂ under ``spatial_mode="kernel"``. Required, with no default, for
+        every weight — including the default ``"l1"`` arm and the ablation
+        baselines, none of which reads it. Making it optional for *some* weight
+        classes would mean the argument could be dropped without error, and a
+        dropped kernel is how a run silently became the topology-only arm; see
+        ``weights.rho_hat``. Cheaper to hand every caller the same obligation
+        than to make correctness depend on which weight is being scored.
+
+        Note the fold's frozen hypers matter *less* than they did: under the L1
+        spatial term the weights do not read the fit at all, so the "weighting
+        with a kernel the weights produced is circular" hazard the freezing
+        guards against is confined to the kernel ablation.
+        """
+        w = weight_fn(edges, self.x_B, self.tree, model)
         return torch.as_tensor(
             sigma_from_weights(w, sigma_base=self.sigma_base), dtype=torch.float64
         )
@@ -287,12 +314,18 @@ class HoldoutEvaluator:
         per_fold: list[float] = []
 
         for fd in self._folds:
-            sigma_train = self.sigma_for(weight_fn, fd.train_edges)
+            # The fold's *frozen* hypers, i.e. the fit that existed before this
+            # weight vector was proposed. Weighting with a kernel that the
+            # weights themselves produced would be circular.
+            kernel = _frozen_covar_module(fd.hypers, self.datapoints.shape[-1])
+            sigma_train = self.sigma_for(weight_fn, fd.train_edges, kernel)
             model = laplace_model(
                 self.datapoints, fd.train_comparisons, sigma_train, fd.hypers
             )
             if self.holdout_sigma == "edge":
-                sigma_holdout = self.sigma_for(weight_fn, fd.holdout_edges).numpy()
+                sigma_holdout = self.sigma_for(
+                    weight_fn, fd.holdout_edges, kernel
+                ).numpy()
             else:
                 sigma_holdout = self.sigma_base
             pred = predict_pair_probabilities(
@@ -321,7 +354,7 @@ class HoldoutEvaluator:
 class ParamSpec:
     """How to move between an optimizer vector θ and a concrete WeightFunction.
 
-    ``ExpProductWeight`` needs β ≥ 0 and ℓ_trust > 0, so it is optimized in log
+    ``ExpProductWeight`` needs β ≥ 0 and γ ≥ 0, so both are optimized in log
     space and the box constraint applies to log θ. ``SigmoidWeight``'s three
     parameters are already unconstrained reals — its softplus does the
     constraining internally — so θ is the parameter vector itself.
@@ -342,7 +375,17 @@ class ParamSpec:
 
 
 def _exp_product_build(theta: np.ndarray) -> ExpProductWeight:
-    return ExpProductWeight(beta=float(np.exp(theta[0])), ell_trust=float(np.exp(theta[1])))
+    # ``spatial_mode`` stated rather than defaulted. It is not a swept
+    # parameter — it selects which spatial term is being fitted — and β and γ
+    # mean different things under each, so a fitted pair is only interpretable
+    # alongside the mode it was fitted under. Any γ persisted from a fit under
+    # the kernel-correlation form is *not* a starting point for this one: δ and
+    # (1 − ρ̂) are different quantities on different scales. Refit.
+    return ExpProductWeight(
+        beta=float(np.exp(theta[0])),
+        gamma=float(np.exp(theta[1])),
+        spatial_mode="l1",
+    )
 
 
 def _sigmoid_build(theta: np.ndarray) -> SigmoidWeight:
@@ -353,17 +396,23 @@ def _sigmoid_build(theta: np.ndarray) -> SigmoidWeight:
 
 # Both boxes must contain the *uniform* weight function, so that "weighting does
 # not help here" is a reachable answer and not an artefact of the bounds:
-#   exp_product -> β = e^-7 ≈ 0, ℓ_trust = e^1.6 ≈ 5   ⇒ w ≈ 1
+#   exp_product -> β = e^-7 ≈ 0 ⇒ w ≈ 1
 #   sigmoid     -> η = −10 (softplus ≈ 5e-5), bias = 12 ⇒ w ≈ 1
+#
+# Under exp_product that is now the *only* route to it. Small γ used to reach
+# uniform too, because ρ̂^γ → 1 zeroed the exponent; under w = exp(−β·d·δ^γ) the
+# same corner gives δ^γ → 1 and lands on the topology-only arm, exp(−β·d),
+# instead. The two answers are no longer reachable from the same place, which
+# is the separation the γ = 0 limit test pins down.
 SPEC_EXP_PRODUCT = ParamSpec(
     name="exp_product",
-    param_names=("beta", "ell_trust"),
-    lower=np.array([-7.0, -4.6]),          # β ∈ [1e-3, 20], ℓ_trust ∈ [0.01, 5]
+    param_names=("beta", "gamma"),
+    lower=np.array([-7.0, -4.6]),          # β ∈ [1e-3, 20], γ ∈ [0.01, 5]
     upper=np.array([3.0, 1.6]),
-    x0=np.array([0.0, np.log(0.25)]),
+    x0=np.array([0.0, 0.0]),               # β = 1, γ = 1: cost linear in δ
     sigma0=1.0,
     build=_exp_product_build,
-    describe=lambda t: {"beta": float(np.exp(t[0])), "ell_trust": float(np.exp(t[1]))},
+    describe=lambda t: {"beta": float(np.exp(t[0])), "gamma": float(np.exp(t[1]))},
 )
 
 SPEC_SIGMOID = ParamSpec(

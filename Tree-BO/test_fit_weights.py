@@ -97,15 +97,48 @@ def emit_edges(t, rounds, rng, weight_of):
     return edges
 
 
-BETA_TRUE, ELL_TRUE = 0.7, 0.30
+BETA_TRUE, GAMMA_TRUE = 0.7, 1.0
+
+#: Lengthscale of the reference kernel handed to ``sigma_for``. The generator
+#: no longer uses it — δ is exogenous and reads no kernel — but every weight
+#: still takes a ``model`` argument, so the folds need one to pass. Not a weight
+#: parameter — ``ell_trust`` is gone;
+#: this is the *data-generating* GP's belief, which the fit sees through the
+#: kernel it is handed rather than estimating.
+ELL_REF = 0.30
+
+
+def _reference_kernel(dim: int):
+    """The kernel behind the synthetic ρ̂, pinned so generator and fit agree."""
+    from baseline import _make_covar_module
+
+    k = _make_covar_module(dim)
+    k.base_kernel.lengthscale = torch.as_tensor([ELL_REF] * dim, dtype=torch.float64)
+    return k
 
 
 def _topological_weight_of(t):
+    """Ground-truth ``w`` under the shipped form, for one node at distance ``d``.
+
+    Mirrors ``ExpProductWeight`` in its default ``spatial_mode="l1"`` exactly —
+    ``exp(-β·d·δ^γ)`` with δ the normalized L1 distance to ``x_B`` — so the
+    recovery test is measuring whether the fit finds the parameters that
+    generated the data, not whether two different formulas happen to rank edges
+    alike.
+
+    It used to mirror the ρ̂ form, which is now the ``spatial_mode="kernel"``
+    ablation. Leaving it there would have meant fitting one model to data drawn
+    from another and reporting the rank correlation between them as recovery —
+    which the thresholds are loose enough to have accepted, since both forms
+    decay with distance. That is the failure mode this docstring's last
+    sentence was already warning about.
+    """
     x_B = np.array(t.node(t.active).x)
 
     def w(nid, d):
         x = np.array(t.node(nid).x)
-        return max(np.exp(-BETA_TRUE * d) * np.exp(-np.sum((x - x_B) ** 2) / (2 * ELL_TRUE ** 2)), 1e-6)
+        delta = float(np.mean(np.abs(x - x_B)))
+        return max(np.exp(-BETA_TRUE * d * delta ** GAMMA_TRUE), 1e-6)
 
     return w
 
@@ -114,11 +147,38 @@ def _topological_weight_of(t):
 # Folds
 # --------------------------------------------------------------------------- #
 
-def test_edge_stratum_splits_on_d_topo():
+def test_edge_stratum_splits_on_lineage_membership():
     t, rounds, rng = build_chronological(seed=1)
     edges = emit_edges(t, rounds, rng, _topological_weight_of(t))
     for e in edges:
-        expected = fit_weights.LINEAGE if t.d_topo(e) == 0 else fit_weights.FOREIGN
+        expected = (fit_weights.LINEAGE if t.is_lineage_edge(e)
+                    else fit_weights.FOREIGN)
+        assert edge_stratum(t, e) == expected
+
+
+def test_edge_stratum_agrees_with_d_topo_because_the_metric_guarantees_it():
+    """The stratum split and ``d_topo == 0`` are now the same question.
+
+    They used to be different ones, and this test used to assert they diverged
+    on this very fixture: ``d_topo`` counted branch points between the active
+    node and the edge's anchor, so a fork the run made after the fact could push
+    an ancestor-anchored edge above zero, and a just-abandoned subtree could sit
+    at zero. ``Tree.d_topo`` now short-circuits on ``is_lineage_edge``, so the
+    strata cannot drift from the weights whichever of the two a future caller
+    reaches for.
+
+    Kept as an equality rather than deleted: it is the one place the fit's
+    stratification is pinned to the metric, and if someone reintroduces an
+    independent d_topo the folds would silently stratify on a different set
+    than the weights use.
+    """
+    t, rounds, rng = build_chronological(seed=1)
+    edges = emit_edges(t, rounds, rng, _topological_weight_of(t))
+    assert edges, "fixture must produce edges"
+    for e in edges:
+        assert (t.d_topo(e) == 0) == t.is_lineage_edge(e)
+        expected = (fit_weights.LINEAGE if t.d_topo(e) == 0
+                    else fit_weights.FOREIGN)
         assert edge_stratum(t, e) == expected
 
 
@@ -212,7 +272,7 @@ def _evaluator(seed=4, exam=FORWARD_CHAINING, **kw):
 
 def test_score_reports_ll_accuracy_and_count():
     _, _, ev = _evaluator()
-    score = ev(ExpProductWeight(BETA_TRUE, ELL_TRUE))
+    score = ev(ExpProductWeight(beta=BETA_TRUE, gamma=GAMMA_TRUE))
     assert score.n_holdout > 0
     assert len(score.per_fold) == len(ev.folds)
     assert -5.0 < score.mean_log_likelihood <= 0.0
@@ -222,14 +282,14 @@ def test_score_reports_ll_accuracy_and_count():
 def test_uniform_weight_leaves_stock_likelihood():
     """Uniform weights => σ_e = σ_base for every edge; a sanity anchor."""
     _, _, ev = _evaluator()
-    sigma = ev.sigma_for(UniformWeight(), ev.edges)
+    sigma = ev.sigma_for(UniformWeight(), ev.edges, _reference_kernel(1))
     assert torch.allclose(sigma, torch.full_like(sigma, ev.sigma_base))
 
 
 def test_holdout_sigma_edge_vs_base_differ():
     _, edges, ev_edge = _evaluator(holdout_sigma="edge")
     t, _, ev_base = _evaluator(holdout_sigma="base")
-    w = ExpProductWeight(BETA_TRUE, ELL_TRUE)
+    w = ExpProductWeight(beta=BETA_TRUE, gamma=GAMMA_TRUE)
     assert ev_edge(w).mean_log_likelihood != pytest.approx(ev_base(w).mean_log_likelihood)
 
 
@@ -270,12 +330,13 @@ def test_boxes_contain_the_uniform_weight(name):
     edges = emit_edges(t, rounds, rng, _topological_weight_of(t))
     x_B = t.node(t.active).x
     if name == "exp_product":
-        theta = np.array([spec.lower[0], spec.upper[1]])   # β→0, ℓ_trust→large
+        theta = np.array([spec.lower[0], spec.lower[1]])   # β→0, γ→0
     else:
         theta = np.array([spec.lower[0], spec.lower[1], spec.upper[2]])  # η→0, bias→large
-    w = spec.build(theta)(edges, x_B, t)
+    w = spec.build(theta)(edges, x_B, t, _reference_kernel(len(x_B)))
     # σ_e = σ_base / w, so w > 0.98 means at most ~2% noise inflation: uniform
-    # for all practical purposes. (Exactly 1 needs ℓ_trust → ∞, off the box.)
+    # for all practical purposes. (β→0 and γ→0 each reach it independently; the
+    # box's lower corner takes both, so this is comfortably inside.)
     assert np.all(w > 0.98)
 
 
@@ -363,7 +424,7 @@ def test_fit_result_saves_json_without_the_weight_fn(tmp_path):
     assert path.exists()
     loaded = json.loads(path.read_text())
     assert "weight_fn" not in loaded
-    assert set(loaded["params"]) == {"beta", "ell_trust"}
+    assert set(loaded["params"]) == {"beta", "gamma"}
     assert "uniform" in loaded["baselines"]
     assert loaded["holdout"]["n_holdout"] > 0
 
@@ -389,7 +450,10 @@ def _fit_and_measure(regime, seed, max_evals=140):
     t, rounds, rng = build_chronological(seed=seed, n_rounds=11, n_children=4)
     if regime == "topological":
         weight_of = _topological_weight_of(t)
-        w_true = ExpProductWeight(BETA_TRUE, ELL_TRUE)(list(t.edges) or [], t.node(t.active).x, t)
+        w_true = ExpProductWeight(beta=BETA_TRUE, gamma=GAMMA_TRUE)(
+            list(t.edges) or [], t.node(t.active).x, t,
+            _reference_kernel(len(t.node(t.active).x)),
+        )
     else:  # shared: every edge equally informative
         weight_of = lambda nid, d: 1.0
         w_true = None
@@ -398,13 +462,15 @@ def _fit_and_measure(regime, seed, max_evals=140):
     if w_true is None:
         w_true = np.ones(len(edges))
     else:
-        w_true = ExpProductWeight(BETA_TRUE, ELL_TRUE)(edges, x_B, t)
+        w_true = ExpProductWeight(beta=BETA_TRUE, gamma=GAMMA_TRUE)(
+            edges, x_B, t, _reference_kernel(len(x_B))
+        )
 
     res = fit_weight_function(
         "exp_product", t, exam=FORWARD_CHAINING, seed=seed,
         max_evals=max_evals, max_folds=8, cross_exam=False,
     )
-    w_fit = res.weight_fn(edges, x_B, t)
+    w_fit = res.weight_fn(edges, x_B, t, _reference_kernel(len(x_B)))
     fit_ll = res.holdout["mean_log_likelihood"]
     uni_ll = res.baselines["uniform"]["mean_log_likelihood"]
     if w_true.std() > 1e-12:

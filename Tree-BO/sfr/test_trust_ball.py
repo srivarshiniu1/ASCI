@@ -76,7 +76,7 @@ def test_propose_candidates_ball_respects_ball():
 
     tree, log = run_scripted_sfr(
         6, BOUNDS, utility(1.0), CENTER_A, CENTER_B,
-        fork_round=3, weight_fn=ExpProductWeight(beta=1.0, ell_trust=0.25),
+        fork_round=3, weight_fn=ExpProductWeight(beta=1.0, gamma=1.0),
         warmup_rounds=2, trust_radius=0.25, noise_scale=0.1, seed=3,
         capture_models=True,
     )

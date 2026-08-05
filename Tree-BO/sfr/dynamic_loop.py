@@ -12,26 +12,35 @@ unchanged — the same state machine driving the camel-2D staged runs:
     max_{n in resume_set} score(n)  >  tau * score(active)
 
 with ``score(n)`` the max NEI in n's trust window (one ``ei_over_grid`` pass per
-round over a dense grid), and an optional KG refinement over the top-``kg_m``
-EI-ranked targets (``kg_m=0`` is EI-only; ``kg_m>0`` re-ranks by one-step
-knowledge gradient). Firing starts a commitment window of ``warm_rounds``
+round over a dense grid). Target selection is EI-only: this loop passes
+``eval_grid=None``, so the policy's KG refinement never runs and the EI ratio
+test both fires the jump and picks the node to resume. Firing starts a
+commitment window of ``warm_rounds``
 random-in-trust-region rounds followed by ``forced_rounds`` GP-guided ones,
 during which the trigger is suspended. ``tau=inf`` is the chain anchor: the
 trigger never fires and the run never leaves its starting branch.
 
 What is SFR-specific here (and hence why this is not just ``run_staged_nd``)
 --------------------------------------------------------------------------
-  trust ball    Proposals use ``sfr.trust_ball`` (l2 ball, no clipping) rather
-                than the shared l-inf box, which drags the SFR ridge into a box
-                corner. Note the *trigger* still scores an l-inf window via
-                ``node_score_ei`` — the box circumscribes the ball, so a node is
-                scored on a slightly wider region than the proposer can reach.
-                That is the shared policy's contract and is left alone.
-  basin lock    Local proposals are clipped to the active node's basin
-                (``_basin_bounds``), so a branch cannot drift across x0 = 0.5.
-                Crossing basins requires a policy jump — which is the whole
-                point: the branch decision, not the proposal noise, is what
-                moves the run between basins.
+  unlocalised   Proposals are not localised to the active node in any way. Every
+  proposals     post-warm-up round optimises qNEI over the full domain. There is
+                no trust region (the l2 ball in ``sfr.trust_ball`` is gone from
+                this path; ``scripted_loop`` still uses it) and no basin clip, so
+                neither the incumbent's coordinates nor the side of x0 = 0.5 it
+                sits on restricts where the next candidates may land.
+
+                Consequence worth being explicit about: a round can now cross
+                x0 = 0.5 on its own, so the policy jump is no longer the only
+                way the run changes basin. ``crossed_split`` on a jump row and
+                "the run moved basin" are therefore different questions, and the
+                per-round ``active_basin`` is what answers the second.
+
+                The *trigger* is unaffected. It still scores an l-inf window of
+                half-width ``trust_radius`` via ``node_score_ei``, so that radius
+                is now purely a scoring parameter — how large a neighbourhood a
+                resume candidate is judged on — and says nothing about how far a
+                proposal may move. That asymmetry is the shared policy's
+                contract and is left alone.
   weighted GP   Every refit goes through ``fit_weighted_pairwise_gp``, so the
                 per-edge weighting layer sees the same interface it does in the
                 scripted arms.
@@ -53,6 +62,8 @@ warm-up simply leaves the trigger idle until that round.
 
 from __future__ import annotations
 
+import copy
+
 import math
 from typing import Optional
 
@@ -66,19 +77,26 @@ from backtrack.scoring import ei_over_grid
 from baseline import (
     TRUST_RADIUS,
     WARMUP_ROUNDS,
+    _dedup_candidates,
     _random_candidates,
     _tree_to_model_inputs,
     make_probit_oracle,
+    optimize_acqf,
+    qLogNoisyExpectedImprovement,
 )
 from branch_tree import Tree
 from sfr.scripted_loop import (
     SFRRoundRecord,
     _active_basin,
-    _basin_bounds,
     _round_diagnostics,
+    build_diag_grid,
+    true_optima_on_grid,
 )
-from sfr.trust_ball import ball_candidates, propose_candidates_ball
-from weighted_gp import fit_weighted_pairwise_gp, sigma_from_weights
+from weighted_gp import (
+    fit_weighted_pairwise_gp,
+    prior_bootstrap_kernel,
+    sigma_from_weights,
+)
 from weights import UniformWeight, WeightFunction
 
 # Backtrack scoring grid: BT_GRID_PER_AXIS^dim points over the full domain.
@@ -95,17 +113,59 @@ def build_bt_grid(bounds: Tensor, per_axis: int = BT_GRID_PER_AXIS) -> Tensor:
     return torch.cartesian_prod(*axes) if len(axes) > 1 else axes[0].unsqueeze(1)
 
 
-def _phase(r: int, model, policy: Optional[BacktrackPolicy], warmup_rounds: int) -> str:
-    """Candidate-generation mode for this round, read after should_jump ticked."""
+def _propose_candidates_global(
+    model,
+    bounds: Tensor,
+    q: int = 3,
+    num_restarts: int = 5,
+    raw_samples: int = 128,
+) -> Tensor:
+    """qNEI over the full domain — no trust region, no basin clip.
+
+    The active node does not enter candidate generation at all. Where the run
+    currently stands no longer bounds where it may propose next; only the
+    posterior does.
+    """
+    acqf = qLogNoisyExpectedImprovement(model, X_baseline=model.datapoints)
+    candidates, _ = optimize_acqf(
+        acqf, bounds=bounds, q=q, num_restarts=num_restarts, raw_samples=raw_samples,
+    )
+    return _dedup_candidates(candidates.detach(), bounds)
+
+
+def _phase(
+    r: int,
+    model,
+    policy: Optional[BacktrackPolicy],
+    warmup_rounds: int,
+    commitment: int,
+) -> str:
+    """Candidate-generation mode for this round.
+
+    ``commitment`` is the commitment counter *governing this round*, which is
+    not what ``policy.commitment_remaining`` holds by the time this is called.
+    ``should_jump`` decrements at the top of the round it suspends, so reading
+    the live counter here mislabels the final committed round: on the round
+    where the counter goes 1 -> 0 the trigger was suspended, yet
+    ``in_forced_phase`` (``0 < 0 <= forced``) is already False and the round
+    was logged "free". The commitment window is ``1 + warm + forced`` rounds
+    long — the firing round plus the rounds it suspends — and the label now
+    covers all of them.
+
+    Callers pass the counter *before* the decrement, or, on a firing round, the
+    value ``should_jump`` just set. Reading it off the policy is what went
+    wrong; the loop holds it explicitly instead.
+    """
     if r < warmup_rounds or model is None:
         return "warmup"
-    if policy is None:
+    if policy is None or commitment <= 0:
         return "free"
-    if policy.in_warm_phase:
+    # Same split ``BacktrackPolicy`` uses, applied to the pre-decrement count:
+    # the warm phase is the leading ``warm_rounds`` of the window, the forced
+    # phase the trailing ``forced_rounds``.
+    if commitment > policy.forced_rounds:
         return "committed-warm"
-    if policy.in_forced_phase:
-        return "committed-forced"
-    return "free"
+    return "committed-forced"
 
 
 def _decision_scores(decision: dict) -> dict:
@@ -121,18 +181,13 @@ def _decision_scores(decision: dict) -> dict:
         "runner_up_ei": ei_ranked[1][1] if len(ei_ranked) > 1 else None,
         "n_candidates": len(ei_ranked),
     }
-    # "criterion == KG" only means the KG pass *ran* — the policy relabels the
-    # decision whenever kg_judge returns anything, even when KG's pick and EI's
-    # top-ranked node are the same. kg_overrode is the quantity actually worth
-    # reporting: did the KG re-rank change which node was resumed?
+    # ``criterion`` is always "EI" here — this loop never asks for the policy's
+    # KG refinement (see eval_grid below), so ``chosen`` is by construction
+    # ``ei_ranked[0]``. The field is kept because it is the policy's own label
+    # for the decision and reading it is how a record stays honest if that ever
+    # changes.
     if ei_ranked:
         out["ei_top_nid"] = ei_ranked[0][0]
-        out["kg_overrode"] = bool(
-            decision["criterion"] == "KG" and chosen != ei_ranked[0][0])
-    kg = decision.get("kg_results")
-    if kg:
-        top = next((k for k in kg if k.node_id == chosen), kg[0])
-        out.update(target_kg=top.kg_score, target_win_prob=top.win_prob)
     return out
 
 
@@ -150,7 +205,6 @@ def run_dynamic_sfr(
     seed: Optional[int] = None,
     capture_models: bool = False,
     bt_grid_per_axis: int = BT_GRID_PER_AXIS,
-    basin_lock: bool = True,
 ) -> tuple[Tree, list[SFRRoundRecord]]:
     """SFR loop whose branch switches are decided by ``policy``, not scripted.
 
@@ -167,9 +221,13 @@ def run_dynamic_sfr(
         Shared ``BacktrackPolicy``. Stateful — construct a fresh one per run.
     weight_fn:
         Per-edge weighting; ``UniformWeight()`` when omitted.
-    basin_lock:
-        Clip local proposals to the active node's basin so basin changes come
-        only from jumps. Set False to let the trust ball straddle x0 = 0.5.
+    trust_radius:
+        Scoring-only. Forwarded to ``RoundState`` so ``node_score_ei`` can size
+        the l-inf window each resume candidate is judged on. It does not bound
+        candidate generation anywhere in this loop. Kept under the policy's own
+        name because ``RoundState.trust_radius`` is the field it feeds.
+        Enlarging it makes node windows overlap and quietly starves the trigger;
+        it is not a proposal-locality knob.
 
     Returns
     -------
@@ -192,6 +250,15 @@ def run_dynamic_sfr(
     tree.add_node(tuple(float(v) for v in a_center), None)
 
     model = None
+    # The kernel the weights consult. Always a real one: it starts at the
+    # model's prior hyperparameters and is replaced by each successful fit, so
+    # round 0 takes the same code path as every other round and ``rho_hat``
+    # never sees a None. ``weight_kernel_source`` rides along so a run's
+    # provenance is readable from the log rather than inferred from the weights
+    # — "prior_bootstrap" and a topology-only ablation are different runs that
+    # used to produce identical numbers.
+    weight_kernel = prior_bootstrap_kernel(int(bounds.shape[-1]))
+    weight_kernel_source = "prior_bootstrap"
     log: list[SFRRoundRecord] = []
 
     # Materialise the scoring grid only when the trigger can actually fire, so
@@ -199,11 +266,27 @@ def run_dynamic_sfr(
     can_use_policy = policy is not None and not math.isinf(policy.tau)
     bt_grid = build_bt_grid(bounds, bt_grid_per_axis) if can_use_policy else None
 
+    # Argmax diagnostics ride on capture_models, which is already the "this is
+    # the arm we are instrumenting" switch — they cost a posterior call over a
+    # dense grid per round and must not be charged to the uncaptured arms.
+    # Built once: the grid is fixed and the reference optima depend only on
+    # true_fn.
+    diag_grid = build_diag_grid(bounds) if capture_models else None
+    true_opt = (true_optima_on_grid(true_fn, diag_grid)
+                if diag_grid is not None else None)
+
     for r in range(n_rounds):
         # ── Branch decision ────────────────────────────────────────────────
         jump_target: Optional[int] = None
         jump_from: Optional[int] = None
         jump_scores: Optional[dict] = None
+        jump_from_x: Optional[tuple] = None
+        jump_target_x: Optional[tuple] = None
+        # The counter as it stands *before* should_jump ticks it — the value
+        # that governs whether this round is committed. Captured here because
+        # should_jump decrements in place and the post-call value is one round
+        # ahead of the round being labelled.
+        commitment = policy.commitment_remaining if policy is not None else 0
         if policy is not None:
             can_fire = (
                 can_use_policy
@@ -213,32 +296,43 @@ def run_dynamic_sfr(
             )
             ei_g = ei_over_grid(model, bt_grid) if can_fire else None
             jump_from = tree.active
+            # eval_grid=None keeps the policy on its EI-only path: target
+            # selection is the EI ratio test and nothing else. The shared
+            # policy still implements a KG refinement, but this loop never
+            # supplies the grid it needs, so it cannot run regardless of kg_m.
             jump_target = policy.should_jump(RoundState(
                 round_num=r, model=model, tree=tree,
                 ei_grid=ei_g, grid=bt_grid, trust_radius=trust_radius,
-                eval_grid=bt_grid if (can_fire and policy.kg_m > 0) else None,
+                eval_grid=None,
             ))
             if jump_target is not None:
+                # Read both x's before set_active moves the pointer, so
+                # jump_from_x is the node departed from and not the one landed
+                # on. Neither is recoverable later: the tree is not returned to
+                # the caller as a per-round object, and the target is typically
+                # a loser, whose x is in no round record.
+                jump_from_x = tree.node(jump_from).x
+                jump_target_x = tree.node(jump_target).x
                 tree.set_active(jump_target)
                 jump_scores = _decision_scores(policy.last_decision)
+                # A firing round opens the window rather than consuming a round
+                # of it, so this round is governed by the count should_jump just
+                # set, not by the zero it was entered with.
+                commitment = policy.commitment_remaining
             else:
                 jump_from = None
 
-        phase = _phase(r, model, policy, warmup_rounds)
+        phase = _phase(r, model, policy, warmup_rounds, commitment)
 
         # ── Candidate generation ───────────────────────────────────────────
-        active_x = torch.tensor(tree.node(tree.active).x, dtype=torch.float64)
-        prop_bounds = _basin_bounds(active_x, bounds) if basin_lock else bounds
-
+        # Every branch draws from the full domain. The active node's location
+        # constrains nothing: no trust region, no basin clip.
         if phase == "warmup":
-            # Global draw — this is what puts foreign-basin nodes in the tree
-            # and therefore what makes a jump possible at all.
             candidates = _random_candidates(bounds)
         elif phase == "committed-warm":
-            candidates = ball_candidates(active_x, trust_radius, prop_bounds, n=3)
+            candidates = _random_candidates(bounds)
         else:
-            candidates = propose_candidates_ball(
-                model, prop_bounds, active_x, trust_radius)
+            candidates = _propose_candidates_global(model, bounds)
 
         # ── Tree update ────────────────────────────────────────────────────
         parent_id = tree.active
@@ -252,13 +346,36 @@ def run_dynamic_sfr(
 
         # ── Weighted GP refit ──────────────────────────────────────────────
         datapoints, comparisons = _tree_to_model_inputs(tree)
-        w_vec = weight_fn(tree.edges, tree.node(tree.active).x, tree)
+        # ``weight_kernel`` is still the *previous* round's fit here — it is
+        # reassigned below. That is deliberate: ExpProductWeight reads it for
+        # rho_hat under spatial_mode="kernel", and weighting with a fit the
+        # weights themselves produced would be circular. On round 0 it is the
+        # prior bootstrap. Under the default spatial_mode="l1" the weights read
+        # no kernel at all, which removes that loop rather than lagging it; the
+        # argument is still passed so every arm takes the same code path and
+        # the ablation stays runnable.
+        # Captured before the refit below can advance it: this names the kernel
+        # that produced *this* round's weights, not the one the next round will
+        # use. Recording it after the update would label every round "lagged"
+        # and hide the one round that was not.
+        kernel_source_used = weight_kernel_source
+        w_vec = weight_fn(
+            tree.edges, tree.node(tree.active).x, tree, weight_kernel
+        )
         sigma = torch.as_tensor(sigma_from_weights(w_vec), dtype=torch.float64)
         fitted = fit_weighted_pairwise_gp(
             datapoints, comparisons, sigma, run_seed=seed or 0, round_idx=r
         )
         if fitted is not None:
             model = fitted
+            # A frozen snapshot of round t-1, not a live handle. ``fitted`` is
+            # also the acquisition model, and its ``covar_module`` keeps being
+            # the object that model computes with — aliasing it would make
+            # "lagged" mean "whatever that module happens to hold when the next
+            # round reads it". One deepcopy of a two-parameter module per round
+            # is free and closes the aliasing class outright.
+            weight_kernel = copy.deepcopy(fitted.covar_module)
+            weight_kernel_source = "lagged"
 
         winner_x = tree.node(winner_id).x
         log.append(SFRRoundRecord(
@@ -272,13 +389,18 @@ def run_dynamic_sfr(
             loser_ids=tuple(loser_ids),
             model=model if capture_models else None,
             diagnostics=(
-                _round_diagnostics(tree, w_vec, sigma, model, fitted is not None)
+                _round_diagnostics(tree, w_vec, sigma, model, fitted is not None,
+                                   diag_grid=diag_grid, true_opt=true_opt)
                 if capture_models else None
             ),
             jump_from=jump_from,
             jump_target=jump_target,
             jump_criterion=(jump_scores or {}).get("criterion"),
             jump_scores=jump_scores,
+            jump_from_x=jump_from_x,
+            jump_target_x=jump_target_x,
+            weight_spatial_mode=getattr(weight_fn, "spatial_mode", None),
+            weight_kernel_source=kernel_source_used,
         ))
 
     return tree, log

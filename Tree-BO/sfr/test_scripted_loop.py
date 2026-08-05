@@ -47,7 +47,7 @@ def test_fork_moves_active_to_basin_b():
 def test_fork_makes_basin_a_edges_foreign():
     # With the active node in basin B, at least one basin-A edge must cross a
     # genuine fork (d_topo >= 1); basin-B edges stay on the active lineage (0).
-    tree, _ = _run(fork_round=_FORK, weight_fn=ExpProductWeight(beta=1.0, ell_trust=0.25))
+    tree, _ = _run(fork_round=_FORK, weight_fn=ExpProductWeight(beta=1.0, gamma=1.0))
     a_dtopo, b_dtopo = [], []
     for e in tree.edges:
         wx = torch.tensor(tree.node(e.winner).x, dtype=torch.float64)

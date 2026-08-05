@@ -64,6 +64,35 @@ SIGMA_BASE: float = 1.0
 SIGMA_MAX: float = 1e3
 
 
+def prior_bootstrap_kernel(dim: int) -> ScaleKernel:
+    """The covariance module at its prior/initialization hyperparameters.
+
+    What the weights consult on the cold-start round, before any fit exists to
+    lag. ``_make_covar_module`` is the same factory every fit starts from, so
+    this is literally the kernel the first fit begins at — the model's own prior
+    belief about how far utility information propagates, which is a real answer
+    to the question ρ̂ asks, and the only honest one available at round 0.
+
+    Bootstrapping rather than skipping is what keeps the code path uniform. The
+    alternative — passing ``None`` and letting ρ̂ fall back to 0 — produces
+    output identical to ``spatial_mode="off"``, so a dropped argument would
+    silently reconfigure a run into the topology-only ablation arm with nothing
+    downstream able to tell the two apart. ``rho_hat`` now refuses ``None``
+    outright; this is what callers pass instead.
+
+    Cheap enough to build per round, but the loops build it once and hold it, so
+    round 0's weights do not depend on when it was constructed.
+
+    Only ``spatial_mode="kernel"`` reads this now. The default L1 spatial term
+    is exogenous and has no cold start to bootstrap — δ is fully determined by
+    the tree and the declared box on round 0 as on every other round, which is
+    the same property that removes the circularity. The loops still build and
+    carry the kernel so the ablation arm stays runnable without a second code
+    path.
+    """
+    return _make_covar_module(dim)
+
+
 def sigma_from_weights(
     w, *, sigma_base: float = SIGMA_BASE, sigma_max: float = SIGMA_MAX
 ) -> np.ndarray:

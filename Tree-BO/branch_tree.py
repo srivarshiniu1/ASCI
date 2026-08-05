@@ -34,11 +34,10 @@ class Node:
         Parent node id, or ``None`` for the root.
     depth:
         Root has depth 0; each child is parent.depth + 1.
-    branch_point:
-        The id of the nearest ancestor (inclusive of self) that is a *branch
-        point* — i.e. a node from which more than one child branch is ever
-        explored, OR the root. Topological distance is measured between branch
-        points (see ``d_topo``). Computed lazily by the Tree, not by the Node.
+    Branch-point membership is not stored here: it is a property of the tree's
+    current shape, so ``Tree.is_branch_point`` and ``Tree.branch_point_of``
+    compute it on demand. ``d_topo`` does not use it — it measures an edge
+    against the active path, not between branch points (see ``Tree.d_topo``).
     """
 
     id: int
@@ -243,31 +242,90 @@ class Tree:
 
     # ------------------------ d_topo for the method ------------------------ #
 
-    def d_topo(self, edge: Edge, active: Optional[int] = None) -> int:
-        """Number of genuine forks *interior* to the tree path between the active
-        node and the edge's anchor.
+    def _structural_forks_between(self, upper: int, lower: int) -> int:
+        """Forks strictly between ancestor ``upper`` and descendant ``lower``.
 
-        The edge is anchored at ``lca(winner, loser)`` — the node from which the
-        comparison's two designs diverge. ``d_topo`` counts the branch points
-        (``is_branch_point``, i.e. real forks where two children were both
-        explored) strictly *between* the active node and that anchor — the
-        "branching events on the path" the spec intends. Endpoints are excluded,
-        so an edge anchored at the active node's own fork, or on its lineage, is
-        distance 0.
+        A *structural* fork is a node with two or more children, which is a
+        weaker condition than ``is_branch_point`` (two children that are each
+        themselves explored). ``d_topo`` counts structural forks deliberately:
+        ``is_branch_point`` only recognises a fork one round after it is made,
+        so counting with it lets a weight drift purely because a sibling branch
+        grew a grandchild somewhere else in the tree. The number of times you
+        must choose among siblings to walk from the active path down to an edge
+        is a fact about the tree's shape *now*, and that is what this counts.
+        """
+        n = 0
+        cur = self._nodes[lower].parent
+        while cur is not None and cur != upper:
+            if len(self._children[cur]) >= 2:
+                n += 1
+            cur = self._nodes[cur].parent
+        return n
+
+    def d_topo(self, edge: Edge, active: Optional[int] = None) -> int:
+        """Number of forks separating ``edge`` from the active path root->B.
+
+        Zero **iff** ``is_lineage_edge`` — by construction, not by coincidence:
+        the lineage case is answered by the predicate itself and short-circuits
+        here, so the metric and the predicate cannot disagree. Everything below
+        applies to foreign edges only, and every foreign edge scores >= 1.
+
+        A foreign edge is anchored at ``lca(winner, loser)``, the node its two
+        designs diverge from. That anchor hangs off the active path at the
+        junction ``lca(anchor, active)``. Leaving the path at that junction is
+        the first fork crossed — hence the ``1 +`` — and each further structural
+        fork strictly between the junction and the anchor adds one more.
 
         Consequences:
-          * Pure chain: no interior forks anywhere -> d_topo = 0 for every edge,
-            so the topological factor is 1 and the weighting is spatial-only.
-          * Active lineage: the path runs straight down with no fork to cross
-            -> 0.
-          * A branch abandoned at a backtrack: reaching its edges from the new
-            active branch crosses the fork where they diverged -> d_topo >= 1,
-            growing by one for each further fork between them.
+          * Pure chain: every edge has an endpoint on the root->active path, so
+            every edge is lineage and d_topo = 0 throughout. The topological
+            factor is 1 and the weighting is spatial-only.
+          * A branch abandoned at a backtrack: its edges are foreign from the
+            moment the pointer moves, and score 1 immediately — the round after
+            a backtrack included, before the resumed node has accumulated the
+            two explored children ``is_branch_point`` would want. This is the
+            metric defect the previous branch-point-to-branch-point definition
+            had, where such edges read 0 for a whole round.
+          * Two siblings compared off the active path — ``S ≻ T`` with the
+            pointer on their sibling ``R`` — anchor at their shared parent,
+            which is *on* the path. They are still one fork away: the anchor
+            being on the path does not put the comparison on it.
 
         Integer count only; turning it into a weight is Phase 3 (weights.py).
         """
         active = self.active if active is None else active
-        edge_anchor = self.lca(edge.winner, edge.loser)
-        path = self.path_nodes(active, edge_anchor)
-        # Strictly interior nodes (exclude both endpoints).
-        return sum(1 for n in path[1:-1] if self.is_branch_point(n))
+        if self.is_lineage_edge(edge, active):
+            return 0
+        anchor = self.lca(edge.winner, edge.loser)
+        junction = self.lca(anchor, active)
+        return 1 + self._structural_forks_between(junction, anchor)
+
+    def is_lineage_edge(self, edge: Edge, active: Optional[int] = None) -> bool:
+        """True iff either endpoint of ``edge`` lies on the path root->active.
+
+        This is the "own history" predicate: the comparison has a foot on the
+        branch the run is standing on, so it is a decision this run took on its
+        way here rather than news from a branch it abandoned.
+
+        Membership is per *endpoint*, not per anchor
+        --------------------------------------------
+        The predicate used to ask whether ``lca(winner, loser)`` was an
+        ancestor-or-self of ``active``, which is a question about where the two
+        designs diverged rather than about where either of them sits. Two
+        siblings compared off the path — ``S ≻ T`` while the pointer is on their
+        sibling ``R`` — diverge at their shared parent, an ancestor of ``R``,
+        and so counted as own history despite neither design ever having been
+        on the active branch.
+
+        Why the loser side counts
+        -------------------------
+        After backtracking to a rejected node ``R``, the edge ``S ≻ R`` that
+        rejected it has its *loser* on the path — ``R`` is the frontier itself.
+        That edge is the run's own record of why it left, and the prior it
+        encodes ("we are climbing out of a point already known to be deficient")
+        is exactly what the resumed branch needs at full strength. A
+        winner-only test would call it foreign and discount it.
+        """
+        active = self.active if active is None else active
+        on_path = set(self.ancestors(active))
+        return edge.winner in on_path or edge.loser in on_path

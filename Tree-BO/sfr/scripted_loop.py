@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+
 from dataclasses import dataclass
 from typing import Optional
 
@@ -21,12 +23,52 @@ from baseline import (
 from backtrack.run_branching import _best_so_far
 from branch_tree import Tree
 from sfr.trust_ball import ball_candidates, propose_candidates_ball
-from weighted_gp import fit_weighted_pairwise_gp, sigma_from_weights
+from weighted_gp import (
+    fit_weighted_pairwise_gp,
+    prior_bootstrap_kernel,
+    sigma_from_weights,
+)
 from weights import UniformWeight, WeightFunction
 
 # Basin split (normalised): x0 <= 0.5 is basin A, x0 > 0.5 is basin B.
 _SPLIT_AXIS = 0
 _SPLIT_VALUE = 0.5
+
+# Per-axis resolution of the grid the argmax diagnostics are evaluated on.
+# Both the posterior argmax and the reference optima are snapped to it, so
+# ``post_argmax_gap`` is quantised at roughly 1/(DIAG_GRID_PER_AXIS - 1) and a
+# gap of that order means "indistinguishable", not "exact".
+DIAG_GRID_PER_AXIS = 64
+
+
+def build_diag_grid(bounds: Tensor, per_axis: int = DIAG_GRID_PER_AXIS) -> Tensor:
+    """Dense ``(per_axis**d, d)`` grid over ``bounds`` for the argmax diagnostics."""
+    axes = [
+        torch.linspace(float(bounds[0, i]), float(bounds[1, i]), per_axis,
+                       dtype=torch.float64)
+        for i in range(bounds.shape[1])
+    ]
+    return torch.cartesian_prod(*axes) if len(axes) > 1 else axes[0].unsqueeze(1)
+
+
+def true_optima_on_grid(true_fn, grid: Tensor) -> Tensor:
+    """``(n_basins, d)`` best point per basin, evaluated on ``grid``.
+
+    Derived from ``true_fn`` on the same grid the posterior argmax is read
+    from, rather than from ``sfr.oracle.basin_optima``, for two reasons: it
+    needs no ``flip`` threaded down into the loop, and it puts both sides of
+    ``post_argmax_gap`` on one discretisation so the gap is a genuine
+    displacement rather than a mix of two resolutions.
+    """
+    with torch.no_grad():
+        u = true_fn(grid).reshape(-1)
+    basin = (grid[:, _SPLIT_AXIS] > _SPLIT_VALUE).long()
+    out = []
+    for b in (0, 1):
+        mask = basin == b
+        if mask.any():
+            out.append(grid[mask][int(u[mask].argmax())])
+    return torch.stack(out) if out else grid[:1]
 
 
 @dataclass
@@ -51,6 +93,24 @@ class SFRRoundRecord:
     jump_target: Optional[int] = None     # node id the trigger jumped *to*
     jump_criterion: Optional[str] = None  # "EI" | "KG" — which score chose the target
     jump_scores: Optional[dict] = None    # active/target scores behind the decision
+    # Where the jump went, in x. Node ids alone do not survive the run: the tree
+    # is dropped when it returns, and the target is drawn from resume_set, which
+    # is mostly *losers* — nodes whose coordinates never appear as any round's
+    # active_x. Without these two the landing point is unrecoverable from the
+    # log, so "which basin did it resume into, and how far did it move" cannot
+    # be asked after the fact.
+    jump_from_x: Optional[tuple] = None   # x of jump_from  (= previous active)
+    jump_target_x: Optional[tuple] = None # x of jump_target (the resumed node)
+    # Provenance of the weight computation, so a run's configuration is
+    # readable from its log rather than reverse-engineered from weight values.
+    # spatial_mode="off" and a cold-start kernel used to be indistinguishable
+    # downstream; these two fields are what separate them.
+    # "l1" | "off" | "kernel" | None if unweighted. "on" was the old name for
+    # "kernel" and no longer exists — a log carrying it predates the L1 spatial
+    # term, and its beta/gamma are on a different scale.
+    weight_spatial_mode: Optional[str] = None
+    weight_kernel_source: Optional[str] = None   # "lagged" | "prior_bootstrap"
+
 
 
 def _active_basin(active_x: Tensor) -> int:
@@ -69,12 +129,67 @@ def _gp_hypers(model) -> dict:
         return {"lengthscale": None, "outputscale": None}
 
 
-def _round_diagnostics(tree: Tree, w_vec, sigma, model, fit_ok: bool) -> dict:
+def _effective_sample_size(w_np) -> tuple[float, float]:
+    """Kish effective sample size ``(Σw)² / Σw²``, and it as a fraction of n.
+
+    How many *unweighted* comparisons the fit is worth. All weights 1 gives
+    exactly n; mass concentrated on a few edges collapses toward that few. It
+    is the question the per-edge medians cannot answer — a median says how
+    typical edges fared, not how much evidence survived in total, and those
+    diverge sharply right after a backtrack, when a large foreign set is
+    discounted at once.
+
+    Reported alongside the fraction because the absolute number keeps climbing
+    as the log grows: 5 of 20 and 5 of 40 are very different situations.
+    """
+    w = np.asarray(w_np, dtype=float)
+    if w.size == 0:
+        return float("nan"), float("nan")
+    s1, s2 = w.sum(), (w ** 2).sum()
+    if s2 <= 0:
+        return float("nan"), float("nan")
+    n_eff = float(s1 * s1 / s2)
+    return n_eff, n_eff / w.size
+
+
+def _argmax_diagnostics(model, diag_grid, true_opt) -> dict:
+    """Where the posterior peaks, and how far that is from a true optimum.
+
+    The acquisition maximises the posterior, so the location of its peak is
+    what steers the run — and peak location is not what a global agreement
+    score measures. Observed on an SFR seed: Spearman correlation between
+    posterior mean and truth held at 0.83–0.87 across every round, including
+    the ones where the peak sat in a domain corner and the run crawled the
+    boundary away from both basins. A run can be broadly well-ordered and
+    still be led somewhere useless, so this reports the peak directly.
+
+    ``post_argmax_gap`` is the distance to the *nearest* true optimum, not to
+    the global one: heading confidently for the lower basin is a different
+    failure from heading for empty space, and only this keeps them apart.
+    """
+    if model is None or diag_grid is None:
+        return {"post_argmax_x": None, "post_argmax_gap": float("nan"),
+                "post_argmax_basin": None}
+    with torch.no_grad():
+        pm = model.posterior(diag_grid).mean.reshape(-1)
+    x_hat = diag_grid[int(pm.argmax())]
+    gap = float("nan")
+    if true_opt is not None and len(true_opt):
+        gap = float(torch.linalg.norm(true_opt - x_hat, dim=-1).min())
+    return {
+        "post_argmax_x": tuple(float(v) for v in x_hat),
+        "post_argmax_gap": gap,
+        "post_argmax_basin": _active_basin(x_hat),
+    }
+
+
+def _round_diagnostics(tree: Tree, w_vec, sigma, model, fit_ok: bool,
+                       *, diag_grid=None, true_opt=None) -> dict:
     """Per-round debug quantities for the weighted arm.
 
-    Foreign edges (``d_topo > 0``) are the ones the weighting is meant to
-    discount, and ``n_silenced`` counts foreign edges driven below w < 0.1
-    (effectively muted).
+    Foreign edges are the ones the weighting is meant to discount, and
+    ``n_silenced`` counts foreign edges driven below w < 0.1 (effectively
+    muted).
 
     The ``*_lineage`` keys exist because their absence hid a bug. Summarising
     only the foreign subset made lineage silencing *structurally* unloggable:
@@ -82,12 +197,19 @@ def _round_diagnostics(tree: Tree, w_vec, sigma, model, fit_ok: bool) -> dict:
     while the spatial term was quietly muting the run's own history — edges no
     column here touched. Keys are appended rather than reordered so logs
     written before this stay diffable against ones written after.
+
+    The split is ``Tree.is_lineage_edge``, matching the weight exemption, not
+    ``d_topo > 0``. Splitting on ``d_topo`` would put a just-abandoned subtree
+    in the *lineage* column for the round after a backtrack — the one round
+    where knowing which column it landed in matters most. ``d_topo_max`` still
+    reports the raw topological spread, which is a different quantity and is
+    kept as one.
     """
     w_np = torch.as_tensor(w_vec, dtype=torch.float64).detach().cpu().numpy()
     sig_np = torch.as_tensor(sigma, dtype=torch.float64).detach().cpu().numpy()
     d = np.array([tree.d_topo(e) for e in tree.edges])
-    foreign = d > 0
-    lineage = ~foreign
+    lineage = np.array([tree.is_lineage_edge(e) for e in tree.edges], dtype=bool)
+    foreign = ~lineage
     wf = w_np[foreign]
     wl = w_np[lineage]
     sig_l = sig_np[lineage]
@@ -111,10 +233,41 @@ def _round_diagnostics(tree: Tree, w_vec, sigma, model, fit_ok: bool) -> dict:
         "sigma_median_lineage": (
             float(np.median(sig_l)) if sig_l.size else float("nan")
         ),
+        "w_by_node": _w_by_node(tree, w_np, lineage, d),
     }
+    n_eff, n_eff_frac = _effective_sample_size(w_np)
+    diag["n_eff"] = n_eff
+    diag["n_eff_frac"] = n_eff_frac
+    diag.update(_argmax_diagnostics(model, diag_grid, true_opt))
     diag.update(_gp_hypers(model) if model is not None else
                 {"lengthscale": None, "outputscale": None})
     return diag
+
+
+def _w_by_node(tree: Tree, w_np, lineage, d) -> dict:
+    """``{winner_node_id: (w, d_topo, is_lineage)}`` for this round's weights.
+
+    Captured here rather than recomputed by the plotting code, because a weight
+    is only meaningful together with the tree state that produced it. Both
+    ``d_topo`` and ``is_lineage_edge`` read ``tree.active``, and ``d_topo`` also
+    depends on which nodes are branch points — a property that keeps changing as
+    later rounds give existing nodes their second explored child. Recomputing
+    round r's weights from the final tree would therefore silently report forks
+    that did not exist at round r. This dict is the weights the GP was actually
+    fitted with.
+
+    Keyed by the edge's *winner*, which is where ``edge_features`` localizes an
+    edge spatially (``x_e`` = the winner's design). A winner that beat two
+    siblings anchors two edges; both share an anchor and a location, so their
+    weights coincide and the mean below is exact rather than a summary.
+    """
+    by_node: dict[int, list] = {}
+    for e, w, lin, dt in zip(tree.edges, w_np, lineage, d):
+        by_node.setdefault(e.winner, []).append((float(w), int(dt), bool(lin)))
+    return {
+        nid: (float(np.mean([v[0] for v in vals])), vals[0][1], vals[0][2])
+        for nid, vals in by_node.items()
+    }
 
 
 def _basin_bounds(active_x: Tensor, bounds: Tensor) -> Tensor:
@@ -162,7 +315,22 @@ def run_scripted_sfr(
     root_id = tree.add_node(tuple(float(v) for v in a_center), None)
 
     model = None
+    # The kernel the weights consult. Always a real one: it starts at the
+    # model's prior hyperparameters and is replaced by each successful fit, so
+    # round 0 takes the same code path as every other round and ``rho_hat``
+    # never sees a None. ``weight_kernel_source`` rides along so a run's
+    # provenance is readable from the log rather than inferred from the weights
+    # — "prior_bootstrap" and a topology-only ablation are different runs that
+    # used to produce identical numbers.
+    weight_kernel = prior_bootstrap_kernel(int(bounds.shape[-1]))
+    weight_kernel_source = "prior_bootstrap"
     log: list[SFRRoundRecord] = []
+
+    # See the equivalent block in dynamic_loop: gated on capture_models so the
+    # per-round posterior sweep is only paid for on the instrumented arm.
+    diag_grid = build_diag_grid(bounds) if capture_models else None
+    true_opt = (true_optima_on_grid(true_fn, diag_grid)
+                if diag_grid is not None else None)
 
     for r in range(n_rounds):
         forked = False
@@ -208,13 +376,36 @@ def run_scripted_sfr(
         tree.set_active(winner_id)
 
         datapoints, comparisons = _tree_to_model_inputs(tree)
-        w_vec = weight_fn(tree.edges, tree.node(tree.active).x, tree)
+        # ``weight_kernel`` is still the *previous* round's fit here — it is
+        # reassigned below. That is deliberate: ExpProductWeight reads it for
+        # rho_hat under spatial_mode="kernel", and weighting with a fit the
+        # weights themselves produced would be circular. On round 0 it is the
+        # prior bootstrap. Under the default spatial_mode="l1" the weights read
+        # no kernel at all, which removes that loop rather than lagging it; the
+        # argument is still passed so every arm takes the same code path and
+        # the ablation stays runnable.
+        # Captured before the refit below can advance it: this names the kernel
+        # that produced *this* round's weights, not the one the next round will
+        # use. Recording it after the update would label every round "lagged"
+        # and hide the one round that was not.
+        kernel_source_used = weight_kernel_source
+        w_vec = weight_fn(
+            tree.edges, tree.node(tree.active).x, tree, weight_kernel
+        )
         sigma = torch.as_tensor(sigma_from_weights(w_vec), dtype=torch.float64)
         fitted = fit_weighted_pairwise_gp(
             datapoints, comparisons, sigma, run_seed=seed or 0, round_idx=r
         )
         if fitted is not None:
             model = fitted
+            # A frozen snapshot of round t-1, not a live handle. ``fitted`` is
+            # also the acquisition model, and its ``covar_module`` keeps being
+            # the object that model computes with — aliasing it would make
+            # "lagged" mean "whatever that module happens to hold when the next
+            # round reads it". One deepcopy of a two-parameter module per round
+            # is free and closes the aliasing class outright.
+            weight_kernel = copy.deepcopy(fitted.covar_module)
+            weight_kernel_source = "lagged"
 
         winner_x = tree.node(winner_id).x
         log.append(
@@ -229,9 +420,12 @@ def run_scripted_sfr(
                 loser_ids=tuple(loser_ids),
                 model=model if capture_models else None,
                 diagnostics=(
-                    _round_diagnostics(tree, w_vec, sigma, model, fitted is not None)
+                    _round_diagnostics(tree, w_vec, sigma, model, fitted is not None,
+                                       diag_grid=diag_grid, true_opt=true_opt)
                     if capture_models else None
                 ),
+                weight_spatial_mode=getattr(weight_fn, "spatial_mode", None),
+                weight_kernel_source=kernel_source_used,
             )
         )
 

@@ -1,17 +1,81 @@
 """Per-round 2-D maps for the SFR runs — scripted A->B or dynamically branched.
 
-Two panels per round, side by side over the normalised [0, 1]^2 domain:
+Four panels per round over the normalised [0, 1]^2 domain:
 
-  left   the FITTED GP posterior mean (what the model believes this round) —
-         this is the object the weighting layer is trying to keep honest.
-  right  the TRUE SFR utility u*(x) for this flip — the ground truth the model
-         is being misled about after the fork.
+  top-left      the FITTED GP posterior mean μ(x) (what the model believes this
+                round) — the object the weighting layer is trying to keep honest.
+  top-right     the TRUE SFR utility u*(x) for this flip — the ground truth the
+                model is being misled about after the fork.
+  bottom-left   the posterior standard deviation σ(x) — the surface the search
+                is exploring.
+  bottom-right  the acquisition EI(x) = ``exp(qLogNEI)``, via
+                ``backtrack.scoring.ei_over_grid`` on the same 64-per-axis grid
+                the backtrack trigger scores on. Not a re-implementation — the
+                panel is the decision.
 
-Both panels carry the same tree overlay so belief and truth line up point for
-point: winner nodes coloured by basin (A vs B), loser (unselected) nodes grey,
+The bottom row answers a question the top row cannot: *why* the acquisition
+picked the point it picked. The failure it catches is a **tie**, not a wrong
+answer — if μ is flat, σ is a plateau rather than a peak, and EI sits within a
+percent of its maximum across most of the domain, the argmax is arbitrary and
+the loop is choosing on grid quantisation rather than on the posterior. Each
+panel is annotated with the number, and the 1%-of-max tie set is drawn on the
+EI panel as a white contour, so its shape (a point, a ridge, or the whole
+domain) is visible directly. Those statistics and the tie machinery come from
+``sfr.rail_map``, which renders the same three surfaces on their own for a
+single hand-picked round; this module is the every-round view of them.
+
+μ, σ and EI share one 64² grid so they can be read against each other point for
+point. The true-utility panel keeps its own denser contour grid — it is an
+analytic surface, not a model one, and nothing is compared to it cell-by-cell.
+
+Cost: the bottom row adds one posterior evaluation (chunked, μ and σ together)
+and one acquisition evaluation per rendered round — the same order as the one
+``ei_over_grid`` pass the loop already makes each round for the trigger. It is
+charged only where rendering already happens, which is the captured arm alone.
+Pass ``show_acquisition=False`` for the old two-panel figure.
+
+All panels carry the same tree overlay so belief, truth and acquisition line up
+point for point: winner nodes coloured by basin (A vs B), loser (unselected)
+nodes grey,
 the current incumbent as a white star, the true per-basin optima as cyan ✕, the
 x0 = 0.5 basin split as a dashed line, and every branch switch drawn as a black
 dashed arrow from the abandoned node to the resumed one.
+
+Reading the selection
+---------------------
+The three designs compared *this* round are ringed in black — solid on the one
+the oracle chose, dashed on the two it passed over. Everything else grey is a
+proposal rejected in some earlier round.
+
+That distinction is the whole point of the rings. Each comparison is between a
+node and its own two siblings, never against the rest of the plot, so a grey
+dot lying on a bright patch is not evidence that the oracle blundered: it was
+almost certainly ranked in a different round against different company. Only
+the ringed triple can be judged, and even there the oracle is a *probit* — it
+ranks true utility plus N(0, noise_scale²), so on the SFR defaults it picks
+something other than the true best of its three about a third of the time.
+That is the simulated designer's fallibility, which is the thing being
+modelled, not a defect to tune away.
+
+The star is the incumbent: the posterior-argmax over nodes the run has
+actually stood on (``run_branching._best_so_far``). It is never placed on a
+rejected proposal — a design the designer declined is not a design it holds.
+
+Weights
+-------
+Each node carries the combined weight ``w = f_topo · g_spatial`` of the
+comparison it won, highlighted when ``w < 0.5``. That single number is what
+reaches the GP, as ``σ_e = σ_base / w``: 1.00 is a fully trusted comparison,
+0.05 is one the fit has all but discarded (σ_e = 20 σ_base). Lineage edges
+read 1.00 under the exemption, so a run's own history should be a row of
+1.00s — anything else there is the double-discounting bug returning.
+
+The values come from ``diagnostics["w_by_node"]``, recorded during the run,
+and are therefore the weights the GP was genuinely fitted with. They are not
+recomputed here: ``d_topo`` depends on which nodes are branch points, and a
+node becomes one only when its second child is explored, so evaluating round
+r against the final tree would report forks that did not exist at round r.
+They appear only on rounds captured with ``capture_models=True``.
 
 Branch switches come from two sources. Dynamic runs (``sfr.dynamic_loop``)
 record each policy jump in the log, so the arrows are read off ``jump_from`` /
@@ -41,10 +105,16 @@ _C_LOSER = "#9aa0a6"                        # grey: unselected nodes
 _C_FORK = "#000000"                        # black: scripted fork arrow
 _C_OPT = "#00c2d6"                          # cyan: true per-basin optima
 _C_SPLIT = "#555555"                        # basin split line
+_C_ROUND = "#111111"                        # rings on this round's comparison
 _SPLIT_VALUE = 0.5
 
-_GRID_N = 90        # contour resolution for both panels
+_GRID_N = 90        # contour resolution for the true-utility panel
 _OPT_GRID = 201     # per-axis grid for the true per-basin optima markers
+# Model-surface resolution for the mu/sd/EI panels. Matched to
+# ``dynamic_loop.BT_GRID_PER_AXIS`` (and to ``rail_map._GRID_N``) on purpose:
+# the EI panel is then literally the grid the backtrack trigger scores on
+# rather than a prettier rendering of a different one.
+_ACQ_GRID_N = 64
 
 
 def _true_contour(flip: float):
@@ -66,6 +136,42 @@ def _posterior_mean(model):
     with torch.no_grad():
         m = model.posterior(grid).mean.squeeze(-1).reshape(_GRID_N, _GRID_N)
     return gx.numpy(), gy.numpy(), m.numpy()
+
+
+def _model_surfaces(model, per_axis: int = _ACQ_GRID_N):
+    """``dict`` of μ / σ / EI over one shared grid, or None with no model.
+
+    ``sfr.rail_map`` is imported at call time rather than at module scope
+    because it imports this module's colour constants and overlay helpers — a
+    top-level import here would close the cycle. The dependency genuinely runs
+    that way round (rail_map is the specialist built on these primitives), so
+    the local import borrows its surfaces back without inverting the layering.
+
+    The statistics come from ``rail_map.surface_stats`` rather than being
+    recomputed, so the per-round figure and the hand-picked ``rail_probe``
+    figure report the same numbers for the same round by construction.
+    """
+    if model is None:
+        return None
+    from backtrack.scoring import ei_over_grid
+    from sfr.rail_map import (
+        basin_mask, build_grid, posterior_mean_sd, surface_stats,
+    )
+
+    X0, X1, flat = build_grid(per_axis)
+    mu_f, sd_f = posterior_mean_sd(model, flat)
+    ei_f = ei_over_grid(model, flat).numpy()
+    shape = (per_axis, per_axis)
+    mu, sd, ei = mu_f.reshape(shape), sd_f.reshape(shape), ei_f.reshape(shape)
+    # basin_lock=False — run_dynamic_sfr has no basin clip, so the region the
+    # loop may propose in is the whole domain and the tie statistics are scoped
+    # to it. Reading a basin-locked scripted run is what rail_map is for.
+    mask = basin_mask(None, flat).reshape(shape)
+    return dict(
+        X0=X0, X1=X1, mu=mu, sd=sd, ei=ei, mask=mask,
+        argmax=tuple(float(v) for v in flat[int(ei_f.argmax())]),
+        stats=surface_stats(X0, X1, mu, sd, ei, mask),
+    )
 
 
 def _round_state(tree, r: int):
@@ -135,6 +241,74 @@ def _draw_arrow(ax, src_x, dst_x) -> None:
     ax.scatter([src_x[0]], [src_x[1]], marker="X", s=70, color=_C_FORK, zorder=7)
 
 
+def _draw_weight_labels(ax, tree, log, r) -> None:
+    """Print each node's combined weight ``w = f_topo · g_spatial`` beside it.
+
+    The number is the *combined* weight — the one that actually reaches the GP
+    as ``σ_e = σ_base / w`` — not its two factors, so what is shown is the
+    trust the fit placed in that comparison. Lineage edges read 1.00 by the
+    exemption; foreign ones carry the discount.
+
+    Read off ``diagnostics["w_by_node"]``, captured during the run. Nodes with
+    no entry anchor no comparison (a childless loser is only ever an edge's
+    *loser*, and an edge is localized at its winner), so there is no weight to
+    show and nothing is drawn.
+    """
+    diag = log[r].diagnostics or {}
+    w_by_node = diag.get("w_by_node") or {}
+    for nid, entry in w_by_node.items():
+        if nid not in tree.nodes:
+            continue
+        w = entry[0] if isinstance(entry, (tuple, list)) else float(entry)
+        x = tree.node(nid).x
+        # Weight ~1 means "fully trusted", which is the unremarkable case; the
+        # eye should be drawn to what got discounted, so only the muted labels
+        # are given a background.
+        muted = w < 0.5
+        # Proposals pile up against the domain edges, so a fixed offset pushes
+        # those labels outside the panel where they overlap the title. Place
+        # them back into the plot when the node is within a label's width of a
+        # boundary.
+        dx = -19.0 if x[0] > 0.93 else 4.5
+        dy = -8.5 if x[1] > 0.94 else 4.5
+        ax.annotate(
+            f"{w:.2f}", xy=(x[0], x[1]), xytext=(dx, dy),
+            textcoords="offset points", fontsize=5.6, zorder=10,
+            annotation_clip=True,
+            color="#111111" if muted else "#3c3c3c",
+            fontweight="bold" if muted else "normal",
+            bbox=(dict(boxstyle="round,pad=0.12", fc="#fff6b0", ec="none",
+                       alpha=0.85) if muted else
+                  dict(boxstyle="round,pad=0.1", fc="white", ec="none",
+                       alpha=0.55)),
+        )
+
+
+def _draw_current_comparison(ax, tree, log, r) -> None:
+    """Ring the three designs compared this round; solid ring on the winner.
+
+    Reads ``winner_id`` / ``loser_ids`` off the round record rather than
+    re-deriving the triple from the edge log, so it stays correct on rounds
+    where the loop's bookkeeping and the log disagree. Silently draws nothing
+    when the record predates those fields.
+    """
+    rec = log[r]
+    win = getattr(rec, "winner_id", None)
+    lose = getattr(rec, "loser_ids", None) or ()
+    if win is None:
+        return
+
+    for nid in lose:
+        if nid in tree.nodes:
+            x = tree.node(nid).x
+            ax.scatter(x[0], x[1], s=150, facecolor="none",
+                       edgecolors=_C_ROUND, lw=1.6, ls=(0, (2, 1.5)), zorder=7)
+    if win in tree.nodes:
+        x = tree.node(win).x
+        ax.scatter(x[0], x[1], s=190, facecolor="none",
+                   edgecolors=_C_ROUND, lw=2.4, zorder=8)
+
+
 def _draw_tree(ax, tree, log, r, optima):
     """Overlay the round-r tree, incumbent, optima and split line onto ax.
 
@@ -180,7 +354,20 @@ def _draw_tree(ax, tree, log, r, optima):
     elif fork is not None:
         _draw_arrow(ax, tree.node(fork[0]).x, tree.node(fork[1]).x)
 
-    # Incumbent (posterior-argmax) — white star.
+    # THIS round's comparison — the only three points the oracle actually ranked.
+    # Without this every loser ever proposed is an identical grey dot, so a grey
+    # dot sitting on a bright patch reads as "the oracle passed over the good
+    # one" when it is usually just a leftover from a different round: the
+    # comparison it lost was against its own two siblings, not against whatever
+    # happens to be near it now. Ringing the current triple makes the round's
+    # decision the only one on offer, and therefore judgeable.
+    _draw_current_comparison(ax, tree, log, r)
+
+    # Per-node combined weight, drawn last so its labels sit above the markers.
+    _draw_weight_labels(ax, tree, log, r)
+
+    # Incumbent — best design the run has actually selected (posterior-argmax
+    # over visited nodes; see run_branching._best_so_far). White star.
     inc = log[r].best_so_far_x
     if inc is not None:
         ax.scatter(inc[0], inc[1], marker="*", s=240, facecolor="white",
@@ -199,7 +386,7 @@ def _draw_tree(ax, tree, log, r, optima):
     ax.set_ylabel("x1 (ridge axis)")
 
 
-def _legend_handles(has_jump: bool):
+def _legend_handles(has_jump: bool, has_acq: bool = False):
     handles = [
         Line2D([], [], marker="o", ls="", color=_C_BASIN[0], markeredgecolor="white",
                markersize=7, label="winner (basin A)"),
@@ -209,36 +396,114 @@ def _legend_handles(has_jump: bool):
         Line2D([], [], marker="*", ls="", markerfacecolor="white",
                markeredgecolor="black", markersize=13, label="incumbent"),
         Line2D([], [], marker="x", ls="", color=_C_OPT, markersize=8, label="true optimum"),
+        Line2D([], [], marker="o", ls="", markerfacecolor="none",
+               markeredgecolor=_C_ROUND, markeredgewidth=2.0, markersize=11,
+               label="this round: chosen"),
+        Line2D([], [], marker="o", ls="", markerfacecolor="none",
+               markeredgecolor=_C_ROUND, markeredgewidth=1.0, markersize=9,
+               label="this round: passed over"),
     ]
     if has_jump:
         handles.append(Line2D([], [], color=_C_FORK, ls=(0, (4, 2)), lw=2.0,
                               marker=">", markersize=6, label="branch switch"))
+    if has_acq:
+        # Borrowed from rail_map so the two figures mark the same thing the
+        # same colour — a reader moving between them should not have to relearn
+        # the key.
+        from sfr.rail_map import _C_ARGMAX_GLOBAL, _TIE_FRAC, _TIE_STROKE
+        handles += [
+            Line2D([], [], marker="o", ls="", markerfacecolor="none",
+                   markeredgecolor=_C_ARGMAX_GLOBAL, markeredgewidth=2.2,
+                   markersize=11, label="EI argmax"),
+            Line2D([], [], color="white", lw=1.4, path_effects=_TIE_STROKE,
+                   label=f"EI ≥ {_TIE_FRAC:.0%} of max"),
+        ]
     return handles
 
 
 def plot_round(tree, log, r, flip, true_contour, optima, out_path: Path,
-               arm: str = "weighted") -> None:
-    """Write one two-panel round_XX.png: GP posterior mean | true utility."""
-    rec = log[r]
-    fig, (axl, axr) = plt.subplots(1, 2, figsize=(13.5, 5.6))
+               arm: str = "weighted", show_acquisition: bool = True) -> None:
+    """Write one round_XX.png: μ | true utility over σ | EI.
 
-    post = _posterior_mean(rec.model)
+    Drops to the original two panels (μ | true utility) when
+    ``show_acquisition`` is False, or on a round with no fitted model — σ and
+    EI are both functions of the posterior and there is nothing to draw without
+    one.
+    """
+    rec = log[r]
+    surf = _model_surfaces(rec.model) if show_acquisition else None
+
+    if surf is not None:
+        fig, axes = plt.subplots(2, 2, figsize=(13.5, 11.2))
+        (axl, axr), (axsd, axei) = axes
+    else:
+        fig, (axl, axr) = plt.subplots(1, 2, figsize=(13.5, 5.6))
+        axsd = axei = None
+
+    # ── posterior mean ──────────────────────────────────────────────────────
+    # Taken from the shared 64² grid when the acquisition row is drawn, so μ
+    # and EI are the same cells; otherwise the standalone denser evaluation.
+    post = ((surf["X0"], surf["X1"], surf["mu"]) if surf is not None
+            else _posterior_mean(rec.model))
     if post is not None:
         X0, X1, M = post
         cf = axl.contourf(X0, X1, M, levels=30, cmap="viridis", alpha=0.85)
         fig.colorbar(cf, ax=axl, fraction=0.046, pad=0.04)
-        axl.set_title("GP posterior mean")
     else:
         axl.text(0.5, 0.5, "no model yet", ha="center", va="center",
                  transform=axl.transAxes, fontsize=12, color="gray")
-        axl.set_title("GP posterior mean")
+    title = "GP posterior mean  μ(x)"
+    if surf is not None:
+        st = surf["stats"]
+        title += (f"\nptp = {st['mu_ptp_domain']:.3g} over the domain")
+    axl.set_title(title, fontsize=9.5 if surf is not None else 10)
     _draw_tree(axl, tree, log, r, optima)
 
     X0, X1, U = true_contour
     cf = axr.contourf(X0, X1, U, levels=30, cmap="magma", alpha=0.85)
     fig.colorbar(cf, ax=axr, fraction=0.046, pad=0.04)
-    axr.set_title("true utility  u*(x)")
+    axr.set_title("true utility  u*(x)", fontsize=9.5 if surf is not None else 10)
     _draw_tree(axr, tree, log, r, optima)
+
+    # ── posterior sd and acquisition ────────────────────────────────────────
+    if surf is not None:
+        from sfr.rail_map import _C_ARGMAX_GLOBAL, _TIE_STROKE, _tie_set
+
+        st = surf["stats"]
+        pc = axsd.pcolormesh(surf["X0"], surf["X1"], surf["sd"], cmap="cividis",
+                             shading="gouraud")
+        fig.colorbar(pc, ax=axsd, fraction=0.046, pad=0.04)
+        axsd.set_title(
+            f"posterior sd  σ(x)\n"
+            f"σ ∈ [{st['sd_min_basin']:.3g}, {st['sd_max_basin']:.3g}]   "
+            f"plateau = {st['sd_plateau_frac']:.1%} within 1% of σ_max",
+            fontsize=9.5)
+        _draw_tree(axsd, tree, log, r, optima)
+
+        pc = axei.pcolormesh(surf["X0"], surf["X1"], surf["ei"], cmap="magma",
+                             shading="gouraud")
+        fig.colorbar(pc, ax=axei, fraction=0.046, pad=0.04)
+        axei.set_title(
+            f"acquisition  EI(x) = exp qLogNEI\n"
+            f"tie = {st['ei_tie_frac']:.1%} within 1% of EI_max   "
+            f"span = {st['ei_tie_span']:.3g} "
+            f"({st['ei_tie_span_frac']:.0%} of the domain diagonal)",
+            fontsize=9.5)
+        _draw_tree(axei, tree, log, r, optima)
+        # The tie set, drawn where it can be read against the surface that
+        # produced it: a contour hugging one peak is a decisive round, one
+        # spanning the panel means EI is telling the loop nothing.
+        ei_tie, thr = _tie_set(surf["ei"], surf["mask"])
+        if np.isfinite(thr) and ei_tie.any():
+            cs = axei.contour(surf["X0"], surf["X1"], surf["ei"], levels=[thr],
+                              colors="white", linewidths=1.4, zorder=7)
+            cs.set(path_effects=_TIE_STROKE)
+        # Where the proposer is actually pointed this round. Unringed on the
+        # other panels on purpose — it is a fact about EI, and putting it on μ
+        # would invite reading it as the incumbent, which is the white star.
+        axei.scatter(surf["argmax"][0], surf["argmax"][1], marker="o", s=150,
+                     facecolor="none", edgecolors=_C_ARGMAX_GLOBAL, lw=2.2,
+                     zorder=9)
 
     _, _, _, fork = _round_state(tree, r)
     arrows = _jump_arrows(tree, log, r)
@@ -264,20 +529,40 @@ def plot_round(tree, log, r, flip, true_contour, optima, out_path: Path,
                      f"{diag.get('w_lineage_max', float('nan')):.2f}  "
                      f"silenced={diag.get('n_silenced_lineage')}  "
                      f"sigma_med={diag.get('sigma_median_lineage', float('nan')):.2f}")
+    if surf is not None and diag:
+        # The hyperparameters are what the sigma/EI row is usually being read
+        # against: a tie on those panels and a lengthscale on its bound are the
+        # same event seen from two directions.
+        ls = diag.get("lengthscale")
+        os_ = diag.get("outputscale")
+        subtitle += (
+            f"\nlengthscale="
+            + ("[" + ", ".join(f"{v:.3f}" for v in ls) + "]" if ls else "-")
+            + f"  outputscale={'-' if os_ is None else f'{os_:.3f}'}"
+            + f"  n_eff={diag.get('n_eff', float('nan')):.1f}"
+              f" of {diag.get('n_edges', 0)} edges")
     fig.suptitle(f"SFR {arm} · flip={flip}  ·  {subtitle}", fontsize=11)
-    fig.legend(handles=_legend_handles(bool(arrows) or fork is not None), fontsize=8,
-               loc="lower center", ncol=6, framealpha=0.9,
+    fig.legend(handles=_legend_handles(bool(arrows) or fork is not None,
+                                       has_acq=surf is not None),
+               fontsize=8, loc="lower center", ncol=6, framealpha=0.9,
                bbox_to_anchor=(0.5, -0.02))
-    fig.tight_layout(rect=(0, 0.03, 1, 0.94))
+    # The suptitle grows by a line with the acquisition row and the figure is
+    # twice as tall, so the reserved band is a fraction of a larger canvas.
+    fig.tight_layout(rect=(0, 0.03, 1, 0.95 if surf is not None else 0.94))
     fig.savefig(out_path, dpi=90, bbox_inches="tight")
     plt.close(fig)
 
 
-def plot_all_rounds(tree, log, flip, out_dir: Path, arm: str = "weighted") -> None:
+def plot_all_rounds(tree, log, flip, out_dir: Path, arm: str = "weighted",
+                    show_acquisition: bool = True) -> None:
     """Write round_XX.png for every round of one (flip, seed) weighted run.
 
     The true-utility contour and the per-basin optima are computed once and
     reused across every round (they depend only on ``flip``).
+
+    ``show_acquisition`` adds the σ / EI row — one posterior and one
+    acquisition evaluation per round on top of the mean the figure already
+    needed. Pass False for the original two-panel figure.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
     true_contour = _true_contour(flip)
@@ -285,4 +570,5 @@ def plot_all_rounds(tree, log, flip, out_dir: Path, arm: str = "weighted") -> No
               for _, (x_star, _) in basin_optima(flip, per_axis=_OPT_GRID).items()]
     for r in range(len(log)):
         plot_round(tree, log, r, flip, true_contour, optima,
-                   out_dir / f"round_{r:02d}.png", arm=arm)
+                   out_dir / f"round_{r:02d}.png", arm=arm,
+                   show_acquisition=show_acquisition)

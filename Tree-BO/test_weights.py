@@ -30,6 +30,7 @@ from weights import (
     SigmoidWeight,
     UniformWeight,
     WeightFunction,
+    delta_l1,
     edge_features,
     rho_hat,
 )
@@ -174,13 +175,15 @@ def test_returns_one_weight_per_edge_in_unit_interval(w):
 
 def test_params_expose_named_hyperparameters():
     assert ExpProductWeight(beta=0.7, gamma=1.0).params == {
-        "beta": 0.7, "gamma": 1.0,
+        "beta": 0.7, "gamma": 1.0, "anchor": "winner",
     }
     assert SigmoidWeight(eta_topo=1.0, eta_spatial=2.0, bias=3.0).params == {
-        "eta_topo": 1.0, "eta_spatial": 2.0, "bias": 3.0,
+        "eta_topo": 1.0, "eta_spatial": 2.0, "bias": 3.0, "anchor": "winner",
     }
+    # Uniform ignores the spatial term entirely, so the anchor is not a fact
+    # about it — reporting one would imply a choice that has no effect.
     assert UniformWeight().params == {}
-    assert LineageOnlyWeight(eps=1e-4).params == {"eps": 1e-4}
+    assert LineageOnlyWeight(eps=1e-4).params == {"eps": 1e-4, "anchor": "winner"}
 
 
 @pytest.mark.parametrize("w", ALL_WEIGHTS, ids=lambda w: type(w).__name__)
@@ -740,7 +743,7 @@ def test_params_are_swept_with_dataclasses_replace():
     """Weights are frozen, so a sweep replaces rather than assigns."""
     w = ExpProductWeight(beta=0.7, gamma=1.0)
     w2 = dataclasses.replace(w, beta=2.0)
-    assert w2.params == {"beta": 2.0, "gamma": 1.0}
+    assert w2.params == {"beta": 2.0, "gamma": 1.0, "anchor": "winner"}
     assert w.params["beta"] == 0.7          # original untouched
 
     with pytest.raises(dataclasses.FrozenInstanceError):
@@ -1261,4 +1264,123 @@ def test_lineage_exempt_defaults_to_on_and_is_not_a_swept_hyperparameter():
     assert "lineage_exempt" not in SigmoidWeight().params
     ablated = dataclasses.replace(ExpProductWeight(), lineage_exempt=False)
     assert ablated.lineage_exempt is False
-    assert ablated.params == {"beta": 1.0, "gamma": 1.0}
+    # ``anchor`` *is* in params, unlike ``lineage_exempt``, and the asymmetry is
+    # deliberate: lineage_exempt switches a rule on or off without changing what
+    # beta and gamma mean, whereas the anchor changes what delta measures — a
+    # (beta, gamma) fitted under "midpoint" is not comparable to one fitted under
+    # "winner". Recording it beside the values is what makes a logged fit
+    # interpretable; params is a logging surface, not an optimizer vector.
+    assert ablated.params == {"beta": 1.0, "gamma": 1.0, "anchor": "winner"}
+
+
+# --------------------------------------------------------------------------- #
+# Spatial anchor: winner vs midpoint (RANKING_MIGRATION stage 3)
+# --------------------------------------------------------------------------- #
+
+def _round_at(tree, parent, xs):
+    """Append one round's three candidates under ``parent``."""
+    return [tree.add_node((x,), parent) for x in xs]
+
+
+def test_anchor_defaults_to_winner_everywhere():
+    """The default must reproduce today's behaviour exactly, in all three readers."""
+    from weights import ANCHOR_WINNER, _anchor_points
+
+    t = Tree()
+    r = t.add_node((0.5,), None)
+    a, b, c = _round_at(t, r, [0.55, 0.20, 0.80])
+    edges = t.record_ranking([a, b, c], round=0)
+    t.set_active(a)
+
+    assert ExpProductWeight().anchor == ANCHOR_WINNER
+    winners = np.array([t.node(e.winner).x for e in edges], dtype=float)
+    assert np.array_equal(_anchor_points(edges, t, ANCHOR_WINNER), winners)
+
+    x_B = t.node(t.active).x
+    assert np.array_equal(edge_features(edges, x_B, t)[1],
+                          edge_features(edges, x_B, t, anchor="winner")[1])
+    assert np.array_equal(delta_l1(edges, x_B, t),
+                          delta_l1(edges, x_B, t, anchor="winner"))
+
+
+def test_midpoint_lifts_a_straddling_foreign_edge():
+    """The anchor's effect, on an edge the exemption does not cover.
+
+    Originally written against the loser-vs-loser edge of a rank round. That
+    edge is now *lineage* — exempt, w = 1 under either anchor — so the anchor
+    can no longer be observed there at all. It still governs genuinely foreign
+    evidence, which is what this now measures: an abandoned branch's decision
+    edge whose endpoints straddle x_B.
+    """
+    t = Tree()
+    root = t.add_node((0.50,), None)
+    keep = t.add_node((0.50,), root)
+    gone = t.add_node((0.51,), root)
+    # A decision edge inside the abandoned branch, endpoints straddling x_B.
+    hi = t.add_node((0.92,), gone)
+    lo = t.add_node((0.10,), gone)
+    e = t.add_edge(hi, lo, round=0)
+    t.set_active(keep)
+
+    assert not t.is_lineage_edge(e), "abandoned decision edge stays foreign"
+    x_B = t.node(keep).x
+    w_win = ExpProductWeight(beta=4.0, gamma=1.0, anchor="winner")([e], x_B, t, None)
+    w_mid = ExpProductWeight(beta=4.0, gamma=1.0, anchor="midpoint")([e], x_B, t, None)
+    assert w_mid[0] > w_win[0], (w_win[0], w_mid[0])
+    assert w_mid[0] - w_win[0] > 0.1, "expected a material, not marginal, lift"
+
+
+def test_informational_edge_is_exempt_under_either_anchor():
+    """The exemption reaches it first, so the anchor is not consulted."""
+    t = Tree()
+    p = t.add_node((0.50,), None)
+    a = t.add_node((0.50,), p)
+    b = t.add_node((0.10,), p)
+    c = t.add_node((0.92,), p)
+    t.record_ranking([a, b, c], round=0)
+    t.set_active(a)
+    x_B = t.node(a).x
+    for anchor in ("winner", "midpoint"):
+        w = ExpProductWeight(beta=4.0, gamma=1.0, anchor=anchor)(t.edges, x_B, t, None)
+        assert list(w) == [1.0, 1.0, 1.0], (anchor, w)
+
+
+def test_anchors_agree_on_a_chain_with_no_branching():
+    """No foreign edges, so the spatial term is never consulted for a discount.
+
+    On a pure chain every edge has an endpoint on the active path, the lineage
+    exemption pins w = 1, and the two anchors must be indistinguishable.
+    """
+    t = Tree()
+    parent = t.add_node((0.5,), None)
+    for k, base in enumerate([0.50, 0.55, 0.60, 0.65]):
+        a, b, c = _round_at(t, parent, [base, base - 0.3, base + 0.3])
+        t.record_selection(a, [b, c], round=k)
+        t.set_active(a)
+        parent = a
+
+    x_B = t.node(t.active).x
+    w_win = ExpProductWeight(beta=4.0, gamma=1.0, anchor="winner")(t.edges, x_B, t, None)
+    w_mid = ExpProductWeight(beta=4.0, gamma=1.0, anchor="midpoint")(t.edges, x_B, t, None)
+    assert np.allclose(w_win, w_mid)
+
+
+def test_midpoint_is_the_average_of_the_two_endpoints():
+    from weights import _anchor_points
+
+    t = Tree()
+    r = t.add_node((0.2, 0.4), None)
+    a = t.add_node((0.6, 0.8), r)
+    e = t.add_edge(a, r, round=0)
+    got = _anchor_points([e], t, "midpoint")
+    assert np.allclose(got, [[0.4, 0.6]])
+
+
+def test_anchor_is_validated_in_every_reader():
+    t = Tree()
+    r = t.add_node((0.5,), None)
+    a = t.add_node((0.6,), r)
+    e = t.add_edge(a, r, round=0)
+    for fn in (edge_features, delta_l1):
+        with pytest.raises(ValueError, match="anchor"):
+            fn([e], (0.5,), t, anchor="bogus")

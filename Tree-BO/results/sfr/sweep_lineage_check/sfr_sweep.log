@@ -1,0 +1,464 @@
+==================================================================
+HYPERPARAMETERS
+==================================================================
+
+[loop]
+  n_rounds         = 14
+  warmup_rounds    = 5
+  trust_radius     = 0.25
+  noise_scale      = 0.1
+  n_seeds          = 4
+  seeds            = [3, 20, 37, 54]
+  flips            = [0.0, 1.0]
+  bounds           = [[0.0, 0.0], [1.0, 1.0]]
+  root             = [0.22499999999999998, 0.5]  (basin A centre)
+
+[branching]  BacktrackPolicy — max_n score(n) > tau * score(active)
+  tau              = 2.0
+  warm_rounds      = 0
+  forced_rounds    = 3
+  kg_m             = 0  (EI-only; KG refinement never runs)
+  bt_grid_per_axis = 64
+
+[arms]
+  chain              tau=inf   weight=Uniform    (no weighting)
+  weighted-EI        tau=2.0   weight=ExpProduct (spatial_mode='l1', lineage_exempt=True)
+  weighted-nospatial tau=2.0   weight=ExpProduct (spatial_mode='off')    <- ABLATION
+
+[weights]  ExpProductWeight  w = exp(-beta*d_topo*delta**gamma),  delta = (1/d)*sum|x_e - x_B| in [0,1]
+  beta             = 1.0
+  gamma            = 1.0   (exponent on delta; 0 = topology-only, larger = softer)
+  spatial_mode     = l1   (exogenous; 'kernel' is the retained rho_hat ablation)
+
+==================================================================
+CHANGES IN THIS SWEEP  (vs. results/sfr/sweep_direction_predicate)
+==================================================================
+
+1. No cold start on resume.  warm_rounds 3 -> 0; forced_rounds unchanged at 3.
+   The warm phase drew random candidates rather than GP-guided ones,
+   which is right only if landing there carries no information — but
+   the node is resumed *because* it was explored before, and that subtree is
+   still in the tree and still in the GP.  The jump round is now itself
+   GP-guided, so the first proposal after landing is drawn against a posterior
+   that already knows the region.  Phase "committed-warm" no longer occurs.
+
+2. d_topo is now a fork count against the active path, not a branch-point
+   distance.  d_topo(e) = 0 iff is_lineage_edge(e), by construction.
+
+   The old metric counted branch points interior to the path from the active
+   node to lca(winner, loser).  That reads 0 for a whole abandoned subtree on a
+   jump round: on resuming node n the run adds child c, but is_branch_point(n)
+   needs two children that are each themselves explored and c is childless for
+   that whole round, so n is not yet a fork.  The metric and the exemption
+   predicate therefore disagreed exactly where it cost the most, which is why
+   the predicate had to be maintained as a separate code path at all.
+
+   d_topo now asks how many times you must choose among siblings to walk from
+   the path root->B down to the edge.  That is 1 from the moment the pointer
+   moves, so a just-abandoned subtree is foreign immediately and stays worth
+   the same amount as the new branch grows — where before its weight stepped
+   0 -> 1 fork a round later for no reason the tree could point at.
+
+   The predicate moved with it: is_lineage_edge(e) is now "winner OR loser is
+   on path(root, B)", per endpoint rather than per anchor.  Two consequences.
+   A sibling pair compared off the path (S > T with the pointer on their
+   sibling R) anchors on the path but was never on it — now foreign.  And
+   after backtracking onto a rejected node R, the edge S > R has only its
+   loser on the path — still lineage, w = 1.0, which is what keeps the "climb
+   out of a known-deficient point" prior at full strength.
+
+3. The weight composition is coupled, not a product, and its spatial term is
+   exogenous.
+       older: w = exp(-beta*d_topo) * g_spatial
+       old:   w = exp(-beta*d_topo*(1 - rho_hat)**gamma)
+       new:   w = exp(-beta*d_topo*delta**gamma),  delta = (1/d)*sum|x_e - x_B|
+   The coupling is unchanged: the spatial term does not discount on its own
+   account, it modulates what the topological distance costs.  An edge sitting
+   where the frontier sits pays nothing for its fork; one at the opposite
+   corner of the box pays the full exp(-beta*d_topo).
+
+   What changed is where the spatial term comes from.  rho_hat was the fitted
+   GP's own correlation, which closed a loop: weights -> sigma_e -> fit ->
+   lengthscales -> rho_hat -> weights.  Every round's weights were a function
+   of a posterior those weights had helped produce, and lagging the model by a
+   round narrows that loop without opening it -- so no regret difference
+   between arms could be attributed to the weighting rather than to the
+   feedback.  delta reads the tree's recorded designs and the declared box and
+   nothing else, so the arrow points one way and the causal claim is arguable.
+
+   delta is in [0,1] because the loop domain is normalised [0,1]^d and the sum
+   is divided by d, which is what removes the need for a scale parameter --
+   there is no ell_trust, no radius, no bandwidth, and gamma alone shapes the
+   discount.  Weighting the per-dimension terms by inverse lengthscales would
+   put the circularity straight back and unbound delta besides; weights.py
+   raises on delta > 1 rather than clamping, because delta**gamma > 1
+   amplifies the penalty past exp(-beta*d_topo) silently.
+
+   rho_hat is retained verbatim as spatial_mode="kernel" -- the ablation that
+   records the alternative as evaluated.  It is the only mode that reads a
+   model at all.
+
+   ANY GAMMA FROM AN EARLIER SWEEP IS INVALID.  delta and (1 - rho_hat) are
+   different quantities on different scales; a gamma fitted against one says
+   nothing about the other.  Refit rather than reuse.
+
+4. Arm swap: weighted-noexempt -> weighted-nospatial.
+   lineage_exempt=False stopped ablating anything under the coupled form: a
+   lineage edge has d_topo = 0, so the exponent is zero before the flag is
+   read.  Measured on the 4-seed quick sweep, weighted-noexempt reproduced
+   weighted-EI bit-for-bit on all 8 runs.  spatial_mode="off" ablates the term
+   this change actually introduced — it forces gamma = 0, leaving
+   w = exp(-beta*d_topo) — so the pair answers whether the spatial modulation
+   earns its keep.  An exemption ablation for this weight would have to ablate
+   the metric, which is a different experiment.
+
+   That duplication cannot recur silently now.  The three arms were only
+   distinct as long as rho_hat stayed off its own limits: rho_hat -> 1 collapsed
+   weighted-EI onto uniform and rho_hat -> 0 collapsed it onto
+   weighted-nospatial, both driven by a fitted lengthscale nobody was watching.
+   delta is fixed by the tree and the box, and test_weight_limits asserts the
+   three weight vectors are pairwise distinct for every beta > 0, gamma > 0.
+
+   Aligned to the same predicate, so their "lineage" columns agree with the
+   weights: fit_weights.edge_stratum, scripted_loop._round_diagnostics.
+
+4b. Arm removed: branch-EI.
+   It was the "branching, no weighting" control, and it computed chain
+   exactly — bit-for-bit on final regret in 8 of 8 quick-sweep runs, including
+   the 4 where its trigger fired.  Replaying flip=1.0/seed=54 (one jump, node
+   32 -> node 9 at round 11): identical candidates, identical oracle choices,
+   identical node coordinates, identical comparisons, identical regret curve.
+   The sole difference in the whole run was the parent pointer of the three
+   nodes proposed that round.
+
+   Structural, so it held for every seed and not just these.  A jump reaches
+   the trajectory only via tree.active -> parent -> tree shape -> d_topo ->
+   weights -> sigma_e -> fit -> proposals, and UniformWeight cuts that at
+   "weights".  Nothing else consults tree.active: _propose_candidates_global
+   takes (model, bounds), and _tree_to_model_inputs reads coordinates and
+   (winner, loser) pairs, neither of which depends on parent links.
+
+   The policy was not at fault — it picks a specific target through the EI
+   ratio test, and that decision was simply never consumed.
+
+   Consequence: branching is observable only through the weighting, so the
+   ISOLATION comparison (weighted-* vs its branch-* twin) is gone as well.  It
+   printed the same Wilcoxon as PRIMARY digit for digit and implied a
+   decomposition into "branching" and "weighting" that this loop cannot
+   support.  Re-adding the arm requires first giving tree.active a consumer
+   outside the weights — localising proposals during the commitment window is
+   the obvious candidate.
+
+5. Proposals are unlocalised.  Both the trust region and the basin clip are
+   gone from the proposal path: every post-warm-up round optimises qNEI over
+   the full domain.  Previously a round drew from an l2 ball of radius
+   trust_radius around the active node, intersected with the active node's half
+   of the x0 = 0.5 split.
+
+   trust_radius survives as a *scoring* parameter only.  The shared policy
+   scores each resume candidate on the max NEI within an l-inf window of that
+   half-width, which is what makes a node's score node-specific and is the
+   whole content of the tau ratio test.  It no longer says anything about how
+   far a proposal may move, so it should not be read as a locality knob.
+
+   Consequence for reading the outputs: the policy jump is no longer the only
+   way the run changes basin, since a proposal can now cross x0 = 0.5 on its
+   own.  "crossed_split" in jumps.csv answers whether a *jump* crossed;
+   per-round active_basin answers whether the *run* did.  They can disagree.
+
+6. Jump target selection is EI-only.  The KG arms (branch-KG, weighted-KG),
+   the KG_M constant and the --criterion switch are removed, and the loop
+   passes eval_grid=None so the shared policy's KG refinement cannot run at
+   all.  jumps.csv loses target_kg / target_win_prob / kg_overrode, and
+   final.csv loses n_kg_jumps / n_kg_override.  The "-EI" suffix is kept on the
+   branching arm names for continuity with existing results directories even
+   though it no longer distinguishes anything.
+
+==================================================================
+
+[SFR latent]  (benchmark defaults, only flip is swept)
+  sep              = 1.1
+  basin_w          = 0.42
+  rho              = 0.8
+  k                = 3.0
+  g                = 1.0
+  ridge_axis       = 1
+  split_axis       = 0
+  split_value      = 0.5
+  center_A         = [0.22499999999999998, 0.5]
+  center_B         = [0.775, 0.5]
+
+[output]  out_dir = /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_lineage_check
+==================================================================
+
+==================================================================
+flip = 0.0
+==================================================================
+  seed 01/4 (seed=3)
+      chain        regret=0.2946  jumps=0  first@-1  reachedB=1  t=5.6s
+      weighted-EI  regret=0.2946  jumps=0  first@-1  reachedB=1  t=23.2s
+    --- per-round diagnostics  flip=0.0 seed=3 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit   lin  wl_min  wl_med  wl_max sil_l sig_med_l  n_eff  %kept  pk_gap pk_b
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.34,0.32]    1.00 True     2   1.000   1.000   1.000     0     1.000    2.0   100%   0.112    B
+     1  warmup           B              -     4     0    0     nan     nan     nan   0    1.000        [0.35,0.33]    1.00 True     4   1.000   1.000   1.000     0     1.000    4.0   100%   0.206    B
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    1.000        [0.42,0.28]    1.00 True     6   1.000   1.000   1.000     0     1.000    6.0   100%   0.224    B
+     3  warmup           A              -     8     0    0     nan     nan     nan   0    1.000        [0.46,0.27]    1.00 True     8   1.000   1.000   1.000     0     1.000    8.0   100%   0.318    A
+     4  warmup           B              -    10     0    0     nan     nan     nan   0    1.000        [0.50,0.26]    1.00 True    10   1.000   1.000   1.000     0     1.000   10.0   100%   0.298    A
+     5  free             B              -    12     0    0     nan     nan     nan   0    1.000        [0.51,0.26]    1.00 True    12   1.000   1.000   1.000     0     1.000   12.0   100%   0.461    B
+     6  free             A              -    14     0    0     nan     nan     nan   0    1.000        [0.51,0.21]    1.00 True    14   1.000   1.000   1.000     0     1.000   14.0   100%   0.207    A
+     7  free             A              -    16     0    0     nan     nan     nan   0    1.000        [0.49,0.20]    1.00 True    16   1.000   1.000   1.000     0     1.000   16.0   100%   0.229    A
+     8  free             A              -    18     0    0     nan     nan     nan   0    1.000        [0.50,0.21]    1.00 True    18   1.000   1.000   1.000     0     1.000   18.0   100%   0.206    A
+     9  free             A              -    20     0    0     nan     nan     nan   0    1.000        [0.49,0.20]    1.00 True    20   1.000   1.000   1.000     0     1.000   20.0   100%   0.227    A
+    10  free             A              -    22     0    0     nan     nan     nan   0    1.000        [0.54,0.29]    1.00 True    22   1.000   1.000   1.000     0     1.000   22.0   100%   0.303    A
+    11  free             A              -    24     0    0     nan     nan     nan   0    1.000        [0.55,0.31]    1.00 True    24   1.000   1.000   1.000     0     1.000   24.0   100%   0.334    A
+    12  free             B              -    26     0    0     nan     nan     nan   0    1.000        [0.57,0.31]    1.00 True    26   1.000   1.000   1.000     0     1.000   26.0   100%   0.350    A
+    13  free             B              -    28     0    0     nan     nan     nan   0    1.000        [0.59,0.31]    1.00 True    28   1.000   1.000   1.000     0     1.000   28.0   100%   0.413    A
+
+      weighted-nospatial regret=0.2946  jumps=0  first@-1  reachedB=1  t=14.6s
+  seed 02/4 (seed=20)
+      chain        regret=0.2861  jumps=0  first@-1  reachedB=1  t=5.0s
+      weighted-EI  regret=0.2861  jumps=0  first@-1  reachedB=1  t=22.9s
+    --- per-round diagnostics  flip=0.0 seed=20 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit   lin  wl_min  wl_med  wl_max sil_l sig_med_l  n_eff  %kept  pk_gap pk_b
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.32,0.34]    1.00 True     2   1.000   1.000   1.000     0     1.000    2.0   100%   0.363    B
+     1  warmup           A              -     4     0    0     nan     nan     nan   0    1.000        [0.38,0.31]    1.00 True     4   1.000   1.000   1.000     0     1.000    4.0   100%   0.358    B
+     2  warmup           B              -     6     0    0     nan     nan     nan   0    1.000        [0.36,0.33]    1.00 True     6   1.000   1.000   1.000     0     1.000    6.0   100%   0.301    B
+     3  warmup           A              -     8     0    0     nan     nan     nan   0    1.000        [0.38,0.32]    1.00 True     8   1.000   1.000   1.000     0     1.000    8.0   100%   0.343    B
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    1.000        [0.21,0.37]    1.00 True    10   1.000   1.000   1.000     0     1.000   10.0   100%   0.287    A
+     5  free             A              -    12     0    0     nan     nan     nan   0    1.000        [0.19,0.39]    1.00 True    12   1.000   1.000   1.000     0     1.000   12.0   100%   0.384    A
+     6  free             A              -    14     0    0     nan     nan     nan   0    1.000        [0.18,0.39]    1.00 True    14   1.000   1.000   1.000     0     1.000   14.0   100%   0.337    A
+     7  free             A              -    16     0    0     nan     nan     nan   0    1.000        [0.23,0.39]    1.00 True    16   1.000   1.000   1.000     0     1.000   16.0   100%   0.444    A
+     8  free             A              -    18     0    0     nan     nan     nan   0    1.000        [0.31,0.38]    1.00 True    18   1.000   1.000   1.000     0     1.000   18.0   100%   0.463    A
+     9  free             A              -    20     0    0     nan     nan     nan   0    1.000        [0.37,0.37]    1.00 True    20   1.000   1.000   1.000     0     1.000   20.0   100%   0.463    A
+    10  free             B              -    22     0    0     nan     nan     nan   0    1.000        [0.45,0.36]    1.00 True    22   1.000   1.000   1.000     0     1.000   22.0   100%   0.463    A
+    11  free             B              -    24     0    0     nan     nan     nan   0    1.000        [0.47,0.35]    1.00 True    24   1.000   1.000   1.000     0     1.000   24.0   100%   0.482    A
+    12  free             A              -    26     0    0     nan     nan     nan   0    1.000        [0.44,0.35]    1.00 True    26   1.000   1.000   1.000     0     1.000   26.0   100%   0.474    A
+    13  free             A              -    28     0    0     nan     nan     nan   0    1.000        [0.45,0.34]    1.00 True    28   1.000   1.000   1.000     0     1.000   28.0   100%   0.487    A
+
+      weighted-nospatial regret=0.2861  jumps=0  first@-1  reachedB=1  t=12.9s
+  seed 03/4 (seed=37)
+      chain        regret=0.3071  jumps=0  first@-1  reachedB=1  t=3.2s
+      weighted-EI  regret=0.2861  jumps=1  first@11  reachedB=1  t=22.2s
+    --- per-round diagnostics  flip=0.0 seed=37 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit   lin  wl_min  wl_med  wl_max sil_l sig_med_l  n_eff  %kept  pk_gap pk_b
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.34,0.32]    1.00 True     2   1.000   1.000   1.000     0     1.000    2.0   100%   0.251    B
+     1  warmup           B              -     4     0    0     nan     nan     nan   0    1.000        [0.34,0.32]    1.00 True     4   1.000   1.000   1.000     0     1.000    4.0   100%   0.186    B
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    1.000        [0.39,0.27]    1.00 True     6   1.000   1.000   1.000     0     1.000    6.0   100%   0.191    B
+     3  warmup           B              -     8     0    0     nan     nan     nan   0    1.000        [0.39,0.23]    1.00 True     8   1.000   1.000   1.000     0     1.000    8.0   100%   0.131    B
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    1.000        [0.39,0.24]    1.00 True    10   1.000   1.000   1.000     0     1.000   10.0   100%   0.131    B
+     5  free             B              -    12     0    0     nan     nan     nan   0    1.000        [0.33,0.30]    1.00 True    12   1.000   1.000   1.000     0     1.000   12.0   100%   0.384    B
+     6  free             A              -    14     0    0     nan     nan     nan   0    1.000        [0.34,0.30]    1.00 True    14   1.000   1.000   1.000     0     1.000   14.0   100%   0.484    B
+     7  free             B              -    16     0    0     nan     nan     nan   0    1.000        [0.33,0.31]    1.00 True    16   1.000   1.000   1.000     0     1.000   16.0   100%   0.427    B
+     8  free             B              -    18     0    0     nan     nan     nan   0    1.000        [0.33,0.31]    1.00 True    18   1.000   1.000   1.000     0     1.000   18.0   100%   0.424    B
+     9  free             B              -    20     0    0     nan     nan     nan   0    1.000        [0.32,0.31]    1.00 True    20   1.000   1.000   1.000     0     1.000   20.0   100%   0.337    B
+    10  free             A              -    22     0    0     nan     nan     nan   0    1.000        [0.42,0.32]    1.00 True    22   1.000   1.000   1.000     0     1.000   22.0   100%   0.355    B
+    11  committed-forced B      EI:31->16    24    11    6   0.082   0.600   0.766   2    1.000        [0.42,0.33]    1.00 True    13   1.000   1.000   1.000     0     1.000   20.6    86%   0.402    B
+    12  committed-forced B              -    26    11    6   0.140   0.742   0.853   0    1.000        [0.42,0.34]    1.00 True    15   1.000   1.000   1.000     0     1.000   23.9    92%   0.430    B
+    13  committed-forced B              -    28    11    6   0.091   0.745   0.835   2    1.000        [0.42,0.33]    1.00 True    17   1.000   1.000   1.000     0     1.000   25.5    91%   0.429    B
+    round=11 JUMP criterion=EI [0.000,1.000](A)->[1.000,0.805](B) active_score=0.003876 target_ei=0.01119 runner_up_ei=0.01048 candidates=22
+
+      weighted-nospatial regret=0.2861  jumps=1  first@11  reachedB=1  t=8.2s
+  seed 04/4 (seed=54)
+      chain        regret=0.2861  jumps=0  first@-1  reachedB=1  t=4.5s
+      weighted-EI  regret=0.2861  jumps=2  first@8  reachedB=1  t=20.2s
+    --- per-round diagnostics  flip=0.0 seed=54 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit   lin  wl_min  wl_med  wl_max sil_l sig_med_l  n_eff  %kept  pk_gap pk_b
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.32]    1.00 True     2   1.000   1.000   1.000     0     1.000    2.0   100%   0.498    B
+     1  warmup           B              -     4     0    0     nan     nan     nan   0    1.000        [0.32,0.33]    1.00 True     4   1.000   1.000   1.000     0     1.000    4.0   100%   0.490    B
+     2  warmup           B              -     6     0    0     nan     nan     nan   0    1.000        [0.36,0.32]    1.00 True     6   1.000   1.000   1.000     0     1.000    6.0   100%   0.419    B
+     3  warmup           A              -     8     0    0     nan     nan     nan   0    1.000        [0.38,0.33]    1.00 True     8   1.000   1.000   1.000     0     1.000    8.0   100%   0.407    B
+     4  warmup           B              -    10     0    0     nan     nan     nan   0    1.000        [0.41,0.32]    1.00 True    10   1.000   1.000   1.000     0     1.000   10.0   100%   0.365    B
+     5  free             B              -    12     0    0     nan     nan     nan   0    1.000        [0.39,0.34]    1.00 True    12   1.000   1.000   1.000     0     1.000   12.0   100%   0.387    B
+     6  free             B              -    14     0    0     nan     nan     nan   0    1.000        [0.37,0.37]    1.00 True    14   1.000   1.000   1.000     0     1.000   14.0   100%   0.424    B
+     7  free             A              -    16     0    0     nan     nan     nan   0    1.000        [0.37,0.37]    1.00 True    16   1.000   1.000   1.000     0     1.000   16.0   100%   0.437    B
+     8  committed-forced A      EI:24->21    18     3    7   0.444   0.809   0.809   0    1.000        [0.46,0.36]    1.00 True    15   1.000   1.000   1.000     0     1.000   17.6    98%   0.511    B
+     9  committed-forced A              -    20     3    7   0.068   0.944   0.944   1    1.000        [0.55,0.35]    1.00 True    17   1.000   1.000   1.000     0     1.000   19.1    96%   0.492    A
+    10  committed-forced A              -    22     3    7   0.256   0.876   0.876   0    1.000        [0.58,0.33]    1.00 True    19   1.000   1.000   1.000     0     1.000   21.4    97%   0.482    A
+    11  committed-forced A              -    24     3    7   0.266   0.811   0.811   0    1.000        [0.58,0.33]    1.00 True    21   1.000   1.000   1.000     0     1.000   23.4    98%   0.492    A
+    12  committed-forced A      EI:35->18    26    13    6   0.106   0.734   0.770   0    1.150        [0.53,0.31]    1.00 True    13   1.000   1.000   1.000     0     1.000   24.6    95%   0.463    A
+    13  committed-forced B              -    28    13    6   0.186   0.336   0.804   0    1.000        [0.56,0.33]    1.00 True    15   1.000   1.000   1.000     0     1.000   22.8    82%   0.490    B
+    round= 8 JUMP criterion=EI [0.000,1.000](A)->[0.290,0.764](A) active_score=0.00929 target_ei=0.02794 runner_up_ei=0.02388 candidates=16
+    round=12 JUMP criterion=EI [0.347,0.929](A)->[1.000,0.730](B) active_score=0.001763 target_ei=0.004785 runner_up_ei=0.004785 candidates=25
+
+      weighted-nospatial regret=0.2861  jumps=1  first@8  reachedB=1  t=11.8s
+
+==================================================================
+flip = 1.0
+==================================================================
+  seed 01/4 (seed=3)
+      chain        regret=0.2858  jumps=0  first@-1  reachedB=1  t=2.7s
+      weighted-EI  regret=0.2879  jumps=2  first@6  reachedB=1  t=20.0s
+    --- per-round diagnostics  flip=1.0 seed=3 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit   lin  wl_min  wl_med  wl_max sil_l sig_med_l  n_eff  %kept  pk_gap pk_b
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.32]    1.00 True     2   1.000   1.000   1.000     0     1.000    2.0   100%   0.334    B
+     1  warmup           A              -     4     0    0     nan     nan     nan   0    1.000        [0.33,0.30]    1.00 True     4   1.000   1.000   1.000     0     1.000    4.0   100%   0.351    B
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    1.000        [0.32,0.31]    1.00 True     6   1.000   1.000   1.000     0     1.000    6.0   100%   0.307    A
+     3  warmup           B              -     8     0    0     nan     nan     nan   0    1.000        [0.32,0.29]    1.00 True     8   1.000   1.000   1.000     0     1.000    8.0   100%   0.498    B
+     4  warmup           B              -    10     0    0     nan     nan     nan   0    1.000        [0.33,0.28]    1.00 True    10   1.000   1.000   1.000     0     1.000   10.0   100%   0.474    B
+     5  free             B              -    12     0    0     nan     nan     nan   0    1.000        [0.32,0.29]    1.00 True    12   1.000   1.000   1.000     0     1.000   12.0   100%   0.470    B
+     6  committed-forced A      EI:18->11    14     5    4   0.019   0.165   0.465   1    1.000        [0.34,0.30]    1.00 True     9   1.000   1.000   1.000     0     1.000   11.1    80%   0.511    A
+     7  committed-forced A              -    16     5    4   0.035   0.226   0.543   1    1.000        [0.34,0.33]    1.00 True    11   1.000   1.000   1.000     0     1.000   13.5    85%   0.483    A
+     8  committed-forced B              -    18     5    4   0.533   0.896   0.924   0    1.000        [0.35,0.31]    1.00 True    13   1.000   1.000   1.000     0     1.000   17.8    99%   0.465    B
+     9  committed-forced A              -    20     5    4   0.023   0.183   0.490   1    1.000        [0.35,0.33]    1.00 True    15   1.000   1.000   1.000     0     1.000   17.2    86%   0.497    A
+    10  free             A              -    22     5    4   0.026   0.194   0.504   1    1.000        [0.35,0.33]    1.00 True    17   1.000   1.000   1.000     0     1.000   19.3    88%   0.497    A
+    11  committed-forced A       EI:31->7    24    17    6   0.053   0.598   0.851   4    1.439        [0.32,0.35]    1.00 True     7   1.000   1.000   1.000     0     1.000   18.7    78%   0.455    A
+    12  committed-forced A              -    26    17    6   0.043   0.527   0.892   4    1.260        [0.31,0.36]    1.00 True     9   1.000   1.000   1.000     0     1.000   20.2    78%   0.492    A
+    13  committed-forced B              -    28    17    6   0.007   0.159   0.924   4    1.498        [0.33,0.30]    1.00 True    11   1.000   1.000   1.000     0     1.000   19.2    69%   0.474    B
+    round= 6 JUMP criterion=EI [0.799,0.000](B)->[0.008,0.764](A) active_score=0.01915 target_ei=0.03956 runner_up_ei=0.02708 candidates=12
+    round=11 JUMP criterion=EI [0.162,1.000](A)->[0.888,0.224](B) active_score=0.00336 target_ei=0.009095 runner_up_ei=0.009095 candidates=24
+
+      weighted-nospatial regret=0.2858  jumps=1  first@6  reachedB=1  t=8.9s
+  seed 02/4 (seed=20)
+      chain        regret=0.2883  jumps=0  first@-1  reachedB=1  t=4.3s
+      weighted-EI  regret=0.2883  jumps=0  first@-1  reachedB=1  t=25.3s
+    --- per-round diagnostics  flip=1.0 seed=20 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit   lin  wl_min  wl_med  wl_max sil_l sig_med_l  n_eff  %kept  pk_gap pk_b
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.33]    1.00 True     2   1.000   1.000   1.000     0     1.000    2.0   100%   0.337    A
+     1  warmup           B              -     4     0    0     nan     nan     nan   0    1.000        [0.32,0.33]    1.00 True     4   1.000   1.000   1.000     0     1.000    4.0   100%   0.511    B
+     2  warmup           B              -     6     0    0     nan     nan     nan   0    1.000        [0.28,0.33]    1.00 True     6   1.000   1.000   1.000     0     1.000    6.0   100%   0.414    B
+     3  warmup           A              -     8     0    0     nan     nan     nan   0    1.000        [0.30,0.33]    1.00 True     8   1.000   1.000   1.000     0     1.000    8.0   100%   0.443    A
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    1.000        [0.26,0.35]    1.00 True    10   1.000   1.000   1.000     0     1.000   10.0   100%   0.318    A
+     5  free             A              -    12     0    0     nan     nan     nan   0    1.000        [0.25,0.36]    1.00 True    12   1.000   1.000   1.000     0     1.000   12.0   100%   0.445    A
+     6  free             A              -    14     0    0     nan     nan     nan   0    1.000        [0.27,0.34]    1.00 True    14   1.000   1.000   1.000     0     1.000   14.0   100%   0.463    A
+     7  free             A              -    16     0    0     nan     nan     nan   0    1.000        [0.33,0.30]    1.00 True    16   1.000   1.000   1.000     0     1.000   16.0   100%   0.465    A
+     8  free             A              -    18     0    0     nan     nan     nan   0    1.000        [0.34,0.33]    1.00 True    18   1.000   1.000   1.000     0     1.000   18.0   100%   0.474    A
+     9  free             A              -    20     0    0     nan     nan     nan   0    1.000        [0.36,0.34]    1.00 True    20   1.000   1.000   1.000     0     1.000   20.0   100%   0.467    A
+    10  free             A              -    22     0    0     nan     nan     nan   0    1.000        [0.36,0.33]    1.00 True    22   1.000   1.000   1.000     0     1.000   22.0   100%   0.474    A
+    11  free             A              -    24     0    0     nan     nan     nan   0    1.000        [0.36,0.33]    1.00 True    24   1.000   1.000   1.000     0     1.000   24.0   100%   0.470    A
+    12  free             A              -    26     0    0     nan     nan     nan   0    1.000        [0.35,0.33]    1.00 True    26   1.000   1.000   1.000     0     1.000   26.0   100%   0.463    A
+    13  free             A              -    28     0    0     nan     nan     nan   0    1.000        [0.34,0.32]    1.00 True    28   1.000   1.000   1.000     0     1.000   28.0   100%   0.460    A
+
+      weighted-nospatial regret=0.2883  jumps=0  first@-1  reachedB=1  t=12.6s
+  seed 03/4 (seed=37)
+      chain        regret=0.2858  jumps=0  first@-1  reachedB=1  t=3.5s
+      weighted-EI  regret=0.2858  jumps=0  first@-1  reachedB=1  t=25.5s
+    --- per-round diagnostics  flip=1.0 seed=37 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit   lin  wl_min  wl_med  wl_max sil_l sig_med_l  n_eff  %kept  pk_gap pk_b
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.34,0.32]    1.00 True     2   1.000   1.000   1.000     0     1.000    2.0   100%   0.293    B
+     1  warmup           B              -     4     0    0     nan     nan     nan   0    1.000        [0.33,0.30]    1.00 True     4   1.000   1.000   1.000     0     1.000    4.0   100%   0.226    B
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    1.000        [0.34,0.32]    1.00 True     6   1.000   1.000   1.000     0     1.000    6.0   100%   0.048    A
+     3  warmup           B              -     8     0    0     nan     nan     nan   0    1.000        [0.37,0.30]    1.00 True     8   1.000   1.000   1.000     0     1.000    8.0   100%   0.032    B
+     4  warmup           B              -    10     0    0     nan     nan     nan   0    1.000        [0.37,0.27]    1.00 True    10   1.000   1.000   1.000     0     1.000   10.0   100%   0.071    B
+     5  free             B              -    12     0    0     nan     nan     nan   0    1.000        [0.37,0.29]    1.00 True    12   1.000   1.000   1.000     0     1.000   12.0   100%   0.085    B
+     6  free             A              -    14     0    0     nan     nan     nan   0    1.000        [0.34,0.32]    1.00 True    14   1.000   1.000   1.000     0     1.000   14.0   100%   0.100    B
+     7  free             B              -    16     0    0     nan     nan     nan   0    1.000        [0.30,0.35]    1.00 True    16   1.000   1.000   1.000     0     1.000   16.0   100%   0.472    B
+     8  free             A              -    18     0    0     nan     nan     nan   0    1.000        [0.32,0.34]    1.00 True    18   1.000   1.000   1.000     0     1.000   18.0   100%   0.457    B
+     9  free             A              -    20     0    0     nan     nan     nan   0    1.000        [0.32,0.37]    1.00 True    20   1.000   1.000   1.000     0     1.000   20.0   100%   0.492    B
+    10  free             B              -    22     0    0     nan     nan     nan   0    1.000        [0.34,0.36]    1.00 True    22   1.000   1.000   1.000     0     1.000   22.0   100%   0.497    B
+    11  free             A              -    24     0    0     nan     nan     nan   0    1.000        [0.32,0.36]    1.00 True    24   1.000   1.000   1.000     0     1.000   24.0   100%   0.511    B
+    12  free             A              -    26     0    0     nan     nan     nan   0    1.000        [0.32,0.35]    1.00 True    26   1.000   1.000   1.000     0     1.000   26.0   100%   0.511    B
+    13  free             B              -    28     0    0     nan     nan     nan   0    1.000        [0.33,0.37]    1.00 True    28   1.000   1.000   1.000     0     1.000   28.0   100%   0.498    B
+
+      weighted-nospatial regret=0.2858  jumps=0  first@-1  reachedB=1  t=10.4s
+  seed 04/4 (seed=54)
+      chain        regret=0.3831  jumps=0  first@-1  reachedB=1  t=3.5s
+      weighted-EI  regret=0.3711  jumps=1  first@11  reachedB=1  t=20.1s
+    --- per-round diagnostics  flip=1.0 seed=54 (weighted-EI arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit   lin  wl_min  wl_med  wl_max sil_l sig_med_l  n_eff  %kept  pk_gap pk_b
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.33,0.33]    1.00 True     2   1.000   1.000   1.000     0     1.000    2.0   100%   0.128    B
+     1  warmup           B              -     4     0    0     nan     nan     nan   0    1.000        [0.33,0.33]    1.00 True     4   1.000   1.000   1.000     0     1.000    4.0   100%   0.106    B
+     2  warmup           B              -     6     0    0     nan     nan     nan   0    1.000        [0.33,0.36]    1.00 True     6   1.000   1.000   1.000     0     1.000    6.0   100%   0.427    B
+     3  warmup           B              -     8     0    0     nan     nan     nan   0    1.000        [0.32,0.38]    1.00 True     8   1.000   1.000   1.000     0     1.000    8.0   100%   0.419    B
+     4  warmup           B              -    10     0    0     nan     nan     nan   0    1.000        [0.33,0.37]    1.00 True    10   1.000   1.000   1.000     0     1.000   10.0   100%   0.387    B
+     5  free             B              -    12     0    0     nan     nan     nan   0    1.000        [0.34,0.37]    1.00 True    12   1.000   1.000   1.000     0     1.000   12.0   100%   0.420    B
+     6  free             B              -    14     0    0     nan     nan     nan   0    1.000        [0.36,0.38]    1.00 True    14   1.000   1.000   1.000     0     1.000   14.0   100%   0.447    B
+     7  free             B              -    16     0    0     nan     nan     nan   0    1.000        [0.35,0.39]    1.00 True    16   1.000   1.000   1.000     0     1.000   16.0   100%   0.445    B
+     8  free             B              -    18     0    0     nan     nan     nan   0    1.000        [0.34,0.38]    1.00 True    18   1.000   1.000   1.000     0     1.000   18.0   100%   0.430    B
+     9  free             B              -    20     0    0     nan     nan     nan   0    1.000        [0.32,0.39]    1.00 True    20   1.000   1.000   1.000     0     1.000   20.0   100%   0.381    B
+    10  free             B              -    22     0    0     nan     nan     nan   0    1.000        [0.32,0.42]    1.00 True    22   1.000   1.000   1.000     0     1.000   22.0   100%   0.397    B
+    11  committed-forced A       EI:32->9    24    17    8   0.017   0.041   0.642  11    8.429        [0.29,0.35]    1.00 True     7   1.000   1.000   1.000     0     1.000   11.4    47%   0.177    B
+    12  committed-forced A              -    26    17    8   0.037   0.071   0.715  10    4.232        [0.25,0.35]    1.00 True     9   1.000   1.000   1.000     0     1.000   14.4    55%   0.234    B
+    13  committed-forced A              -    28    17    8   0.016   0.040   0.636  11    2.980        [0.25,0.31]    1.00 True    11   1.000   1.000   1.000     0     1.000   15.2    54%   0.254    A
+    round=11 JUMP criterion=EI [0.791,0.465](B)->[0.850,0.231](B) active_score=0.003469 target_ei=0.007823 runner_up_ei=0.007823 candidates=22
+
+      weighted-nospatial regret=0.3943  jumps=1  first@11  reachedB=1  t=12.8s
+
+Wrote 10 jump rows -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_lineage_check/jumps.csv
+Wrote 336 trajectory rows -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_lineage_check/trajectory.csv
+
+==================================================================
+Branch behaviour  (n=4 seeds per flip)
+==================================================================
+
+flip = 0.0
+  arm             jumps/seed  seeds jumped  median 1st  reached B  rounds in B
+  chain                 0.00        0/4            nan       4/4          0.48
+  weighted-EI           0.75        2/4            9.5       4/4          0.48
+  weighted-nospatial        0.50        2/4            9.5       4/4          0.46
+
+flip = 1.0
+  arm             jumps/seed  seeds jumped  median 1st  reached B  rounds in B
+  chain                 0.00        0/4            nan       4/4          0.55
+  weighted-EI           0.75        2/4            8.5       4/4          0.50
+  weighted-nospatial        0.50        2/4            8.5       4/4          0.48
+
+==================================================================
+Jump geometry  (one row per jump, not per run)
+==================================================================
+
+flip = 0.0
+  arm             n_jumps  crossed A<->B   into B  median dist
+  chain                 0              -        -            -
+  weighted-EI           3        2/3            2        0.683
+  weighted-nospatial        2        1/2            1        0.696
+
+flip = 1.0
+  arm             n_jumps  crossed A<->B   into B  median dist
+  chain                 0              -        -            -
+  weighted-EI           3        2/3            2        1.063
+  weighted-nospatial        2        1/2            1        0.671
+
+==================================================================
+Selected-point hits within 0.10 of EITHER global maximum
+(warm-up rounds 0-4 excluded; n=4 seeds per flip)
+==================================================================
+
+flip = 0.0   optA=[0.225, 0.537]   optB=[0.775, 0.537]
+  arm                  hits  hits/run   seeds hit  med 1st  earliest  |      A     B
+  chain                   1      0.25      1/4        12.0        12  |      1     0
+  weighted-EI             0      0.00      0/4           -         -  |      0     0
+  weighted-nospatial      1      0.25      1/4        13.0        13  |      1     0
+
+flip = 1.0   optA=[0.225, 0.537]   optB=[0.775, 0.463]
+  arm                  hits  hits/run   seeds hit  med 1st  earliest  |      A     B
+  chain                   3      0.75      2/4        11.0        10  |      0     3
+  weighted-EI             1      0.25      1/4        10.0        10  |      0     1
+  weighted-nospatial      2      0.50      2/4        11.0        10  |      1     1
+
+==================================================================
+Final incumbent regret — mean ± SE  (n=4 seeds)
+==================================================================
+
+flip = 0.0
+  chain               0.2935 ± 0.0043   median=0.2903
+  weighted-EI         0.2882 ± 0.0018   median=0.2861
+  weighted-nospatial  0.2882 ± 0.0018   median=0.2861
+
+flip = 1.0
+  chain               0.3107 ± 0.0209   median=0.2870
+  weighted-EI         0.3083 ± 0.0181   median=0.2881
+  weighted-nospatial  0.3135 ± 0.0233   median=0.2870
+
+==================================================================
+Paired Wilcoxon (arm − comparator; negative => arm wins)
+==================================================================
+
+PRIMARY   weighted-EI vs chain
+  flip=0.0:  median Δ=+0.0000  better 1/4  (worse 0)  p=1.0000  [n.s.]
+  flip=1.0:  median Δ=+0.0000  better 1/4  (worse 1)  p=1.0000  [n.s.]
+
+PRIMARY   weighted-nospatial vs chain
+  flip=0.0:  median Δ=+0.0000  better 1/4  (worse 1)  p=1.0000  [n.s.]
+  flip=1.0:  median Δ=+0.0000  better 0/4  (worse 1)  p=1.0000  [n.s.]
+
+ABLATION  weighted-nospatial vs weighted-EI  (spatial term off vs L1)
+  flip=0.0:  median Δ=+0.0000  better 0/4  (worse 2)  p=0.5000  [n.s.]
+  flip=1.0:  median Δ=+0.0000  better 1/4  (worse 1)  p=1.0000  [n.s.]
+
+Hypothesis (difference of differences): the weighted arms should win at flip=1
+and be neutral at flip=0 — conditional on the trigger actually firing (see
+the branch-behaviour table; no jump means no foreign edges to downweight).
+
+[--no-plots] skipped sfr_sweep.png and the per-round renders; any existing ones are left untouched.
+
+Saved CSVs in /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/sfr/sweep_lineage_check/

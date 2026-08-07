@@ -12,6 +12,8 @@ The load-bearing facts:
      on the constraint boundary.
 """
 
+import math
+
 import numpy as np
 import pytest
 import torch
@@ -19,8 +21,11 @@ from botorch.models import PairwiseGP
 from botorch.models.pairwise_gp import PairwiseProbitLikelihood
 
 from weighted_gp import (
+    LAMBDA_RANK3,
     ScaledProbitLikelihood,
     SIGMA_BASE,
+    SIGMA_MAX,
+    sigma_from_weights,
     _clamp_to_constraint,
     _frozen_covar_module,
     fit_kernel_hyperparameters,
@@ -308,3 +313,59 @@ def test_laplace_model_is_in_eval_mode():
     h = _hypers(X, comps)
     m = laplace_model(X, comps, torch.ones(comps.shape[0], dtype=torch.float64), h)
     assert not m.training
+
+
+# --------------------------------------------------------------------------- #
+# lambda — precision correction for ranking-derived edges (stage 5)
+# --------------------------------------------------------------------------- #
+
+def test_lambda_one_is_an_exact_no_op():
+    w = np.array([1.0, 0.5, 0.25, 0.1, 1e-6])
+    assert np.array_equal(sigma_from_weights(w), sigma_from_weights(w, lam=1.0))
+
+
+def test_lambda_scales_sigma_uniformly_below_the_ceiling():
+    w = np.array([1.0, 0.5, 0.25])
+    lam = LAMBDA_RANK3
+    assert np.allclose(sigma_from_weights(w, lam=lam),
+                       lam * sigma_from_weights(w))
+
+
+@pytest.mark.parametrize("lam", [1.0, 1.1, LAMBDA_RANK3, 2.0, 10.0])
+def test_sigma_is_monotone_increasing_in_lambda(lam):
+    w = np.array([1.0, 0.5, 0.25])
+    assert np.all(sigma_from_weights(w, lam=lam) >= sigma_from_weights(w))
+
+
+def test_lambda_rank3_matches_plackett_luce_degrees_of_freedom():
+    """3 edges at precision 1/lambda^2 must equal 2 edges' worth of information."""
+    assert LAMBDA_RANK3 == pytest.approx(math.sqrt(1.5))
+    assert 3 / LAMBDA_RANK3 ** 2 == pytest.approx(2.0)
+
+
+def test_sigma_max_clamp_still_binds_at_large_lambda():
+    w = np.array([1e-6])
+    assert sigma_from_weights(w, lam=1e6)[0] == SIGMA_MAX
+
+
+def test_lambda_rejects_non_positive_and_non_finite():
+    w = np.array([1.0])
+    for bad in (0.0, -1.0, float("nan"), float("inf")):
+        with pytest.raises(ValueError):
+            sigma_from_weights(w, lam=bad)
+
+
+def test_lambda_pulls_pair_probabilities_toward_one_half():
+    """Larger lambda = less confident model, which is what the correction means."""
+    X = torch.tensor([[0.2], [0.8]], dtype=torch.float64)
+    comps = torch.tensor([[1, 0]], dtype=torch.long)
+
+    probs = []
+    for lam in (1.0, LAMBDA_RANK3, 4.0):
+        sigma = torch.as_tensor(sigma_from_weights(np.array([1.0]), lam=lam),
+                                dtype=torch.float64)
+        model = fit_weighted_pairwise_gp(X, comps, sigma, run_seed=0, round_idx=0)
+        pred = predict_pair_probabilities(model, X, comps, sigma=sigma)
+        probs.append(float(np.asarray(pred.prob).reshape(-1)[0]))
+
+    assert probs[0] > probs[1] > probs[2] > 0.5, probs

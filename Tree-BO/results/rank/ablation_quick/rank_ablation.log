@@ -1,0 +1,45 @@
+pick  winner   flip=0 seed=   3 final_regret=0.2946 backtracks=0 14.8s
+pick  winner   flip=0 seed=  20 final_regret=0.2861 backtracks=0 12.4s
+pick  winner   flip=0 seed=  37 final_regret=0.2861 backtracks=1 9.1s
+pick  winner   flip=0 seed=  54 final_regret=0.2861 backtracks=1 12.2s
+pick  winner   flip=1 seed=   3 final_regret=0.2879 backtracks=2 6.8s
+pick  winner   flip=1 seed=  20 final_regret=0.2883 backtracks=0 13.2s
+pick  winner   flip=1 seed=  37 final_regret=0.2858 backtracks=0 12.4s
+pick  winner   flip=1 seed=  54 final_regret=0.3711 backtracks=1 8.9s
+pick  midpoint flip=0 seed=   3 final_regret=0.2946 backtracks=0 14.9s
+pick  midpoint flip=0 seed=  20 final_regret=0.2861 backtracks=0 13.2s
+pick  midpoint flip=0 seed=  37 final_regret=0.3220 backtracks=1 8.2s
+pick  midpoint flip=0 seed=  54 final_regret=0.2861 backtracks=1 13.6s
+pick  midpoint flip=1 seed=   3 final_regret=0.2869 backtracks=1 15.1s
+pick  midpoint flip=1 seed=  20 final_regret=0.2883 backtracks=0 13.0s
+pick  midpoint flip=1 seed=  37 final_regret=0.2858 backtracks=0 11.6s
+pick  midpoint flip=1 seed=  54 final_regret=0.3210 backtracks=1 8.0s
+rank  winner   flip=0 seed=   3 final_regret=0.2861 backtracks=0 12.7s
+rank  winner   flip=0 seed=  20 final_regret=0.2861 backtracks=1 9.2s
+rank  winner   flip=0 seed=  37 final_regret=0.2861 backtracks=0 11.2s
+rank  winner   flip=0 seed=  54 final_regret=0.3202 backtracks=1 7.7s
+rank  winner   flip=1 seed=   3 final_regret=0.2860 backtracks=0 11.1s
+rank  winner   flip=1 seed=  20 final_regret=0.3215 backtracks=0 10.1s
+rank  winner   flip=1 seed=  37 final_regret=0.2865 backtracks=0 10.7s
+rank  winner   flip=1 seed=  54 final_regret=0.2884 backtracks=0 10.2s
+rank  midpoint flip=0 seed=   3 final_regret=0.3327 backtracks=0 12.8s
+rank  midpoint flip=0 seed=  20 final_regret=0.2861 backtracks=0 11.2s
+rank  midpoint flip=0 seed=  37 final_regret=0.3479 backtracks=0 17.2s
+rank  midpoint flip=0 seed=  54 final_regret=0.2861 backtracks=0 10.3s
+rank  midpoint flip=1 seed=   3 final_regret=0.3809 backtracks=1 6.8s
+rank  midpoint flip=1 seed=  20 final_regret=0.2858 backtracks=0 8.7s
+rank  midpoint flip=1 seed=  37 final_regret=0.3200 backtracks=1 7.7s
+rank  midpoint flip=1 seed=  54 final_regret=0.2858 backtracks=1 7.4s
+
+==============================================================================
+Stage 6 — rank ablation (delta > 0 means better than the pick/winner control)
+==============================================================================
+  elicit anchor     runs     final     +/-   d_final  bt_n   post_bt     +/-      d_bt
+  pick   winner        8    0.2982  0.0105   +0.0000     5    0.3117  0.0195   +0.0000
+  pick   midpoint      8    0.2963  0.0056   +0.0019     4    0.3138  0.0203   -0.0022
+  rank   winner        8    0.2951  0.0056   +0.0031     2    0.2873  0.0012   +0.0243
+  rank   midpoint      8    0.3157  0.0128   -0.0174     3    0.2817  0.0086   +0.0300
+
+  Best rank cell: anchor=midpoint   d_backtrack=+0.0300   d_final=-0.0174
+  -> backtrack-conditional gap exceeds the overall gap: consistent with
+     the third edge doing branching-specific work. Check the standard errors.

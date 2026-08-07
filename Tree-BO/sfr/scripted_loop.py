@@ -19,14 +19,16 @@ from baseline import (
     _random_candidates,
     _tree_to_model_inputs,
     make_probit_oracle,
+    make_probit_ranking_oracle,
 )
 from backtrack.run_branching import _best_so_far
-from branch_tree import Tree
+from branch_tree import Tree, emit_round
 from sfr.trust_ball import ball_candidates, propose_candidates_ball
 from weighted_gp import (
     fit_weighted_pairwise_gp,
     prior_bootstrap_kernel,
     sigma_from_weights,
+    LAMBDA_RANK3,
 )
 from weights import UniformWeight, WeightFunction
 
@@ -295,6 +297,7 @@ def run_scripted_sfr(
     seed: Optional[int] = None,
     capture_models: bool = False,
     trust_shape: str = "ball",
+    elicitation: str = "pick",
 ) -> tuple[Tree, list[SFRRoundRecord]]:
 
 
@@ -307,7 +310,12 @@ def run_scripted_sfr(
     if seed is not None:
         rng.manual_seed(seed)
 
-    oracle = make_probit_oracle(true_fn, noise_scale, rng)
+    _make_oracle = (make_probit_ranking_oracle if elicitation == "rank"
+                    else make_probit_oracle)
+    oracle = _make_oracle(true_fn, noise_scale, rng)
+    # sqrt(3/2) in rank mode: one elicitation act produced all three edges,
+    # so their joint precision must match the ranking's 2 degrees of freedom.
+    _lam = LAMBDA_RANK3 if elicitation == "rank" else 1.0
     if weight_fn is None:
         weight_fn = UniformWeight()
 
@@ -369,11 +377,13 @@ def run_scripted_sfr(
 
         parent_id = tree.active
         node_ids = [tree.add_node(tuple(candidates[i].tolist()), parent_id) for i in range(3)]
-        choice = oracle(candidates)
+        order = emit_round(tree, node_ids, candidates, oracle, r,
+                           mode=elicitation)
+        choice = order[0]
         winner_id = node_ids[choice]
-        loser_ids = [nid for i, nid in enumerate(node_ids) if i != choice]
-        tree.record_selection(winner_id, loser_ids, round=r)
-        tree.set_active(winner_id)
+        # Same list emit_round recorded the edges from, in the same order — the
+        # round record and the edge log must agree on which sibling is which.
+        loser_ids = [node_ids[i] for i in order[1:]]
 
         datapoints, comparisons = _tree_to_model_inputs(tree)
         # ``weight_kernel`` is still the *previous* round's fit here — it is
@@ -392,7 +402,7 @@ def run_scripted_sfr(
         w_vec = weight_fn(
             tree.edges, tree.node(tree.active).x, tree, weight_kernel
         )
-        sigma = torch.as_tensor(sigma_from_weights(w_vec), dtype=torch.float64)
+        sigma = torch.as_tensor(sigma_from_weights(w_vec, lam=_lam), dtype=torch.float64)
         fitted = fit_weighted_pairwise_gp(
             datapoints, comparisons, sigma, run_seed=seed or 0, round_idx=r
         )

@@ -15,26 +15,7 @@ Arms (``tau=inf`` never fires)
 
     * spatial_mode="off"
 
-Why there is no ``branch-EI``
------------------------------
-There used to be a ``branch-EI`` arm — ``tau=TAU`` with ``UniformWeight`` —
-meant to be the "branching, no weighting" control, so that ``weighted-EI``
-could be read as weighting *on top of* branching. It was removed because it
-computed ``chain`` exactly.
 
-Not approximately, and not on the seeds that happened to be drawn: on the
-4-seed quick sweep it matched ``chain`` bit-for-bit on final regret in 8 of 8
-runs, including the 4 where its trigger fired. Replaying flip=1.0/seed=54,
-where it jumped once (node 32 -> node 9 at round 11), every candidate tensor,
-every oracle choice, every node coordinate, every comparison and every regret
-value was identical to ``chain``'s. The only difference in the entire run was
-the parent pointer of the three nodes proposed that round.
-
-The reason is structural, so it holds for every seed rather than these. A jump
-reaches the trajectory by exactly one route:
-
-    jump -> tree.active -> parent of new nodes -> tree shape -> d_topo
-         -> weights -> sigma_e -> GP fit -> proposals
 
 ``UniformWeight`` cuts that chain at ``weights``: sigma_e is sigma_base
 whatever the tree looks like. And nothing else reads ``tree.active`` —
@@ -44,38 +25,6 @@ docstring, while ``_tree_to_model_inputs`` reads node coordinates and
 uniform weights the GP is a pure function of the proposal/choice sequence,
 which is a pure function of the model and the RNG, and the two arms coincide by
 induction on the round.
-
-Note this is not a defect in the policy. It selects a target properly — the
-EI ratio test scores every resume candidate on an l-inf window and returns a
-specific node. The decision is fully formed; it simply has no consumer. The
-"where" is computed, recorded in ``jump_target_x``, and discarded.
-
-One channel could in principle separate them and never did: ``_best_so_far``
-ranges over ``_visited_nodes``, which *does* read parent links, so a resumed
-loser that gains children joins the visited set. On seed 54 node 9 joined
-(16 visited vs chain's 15) but ranked 4th by posterior mean, so the argmax was
-unchanged. The arms can only differ if a run jumps onto a node that then
-becomes the posterior argmax.
-
-Consequences for how this sweep reads:
-
-  * Branching is observable *only* through the weighting. There is no
-    "branching alone" effect to decompose out, so the ISOLATION comparison is
-    gone too — it was numerically identical to PRIMARY, digit for digit.
-  * If ``branch-EI`` is ever wanted back as a real control, the loop has to
-    give ``tree.active`` a consumer that does not run through the weights —
-    localising proposals during the commitment window is the obvious one.
-    Re-adding the arm without that change re-adds a duplicate of ``chain``.
-
-This is the same failure ``weighted-noexempt`` was retired for, in a different
-place: an arm whose configuration differs from another's while its output does
-not.
-
-Jump target selection is EI-only. Every arm runs ``kg_m=0``, so the trigger's
-EI ratio test both fires the jump and picks the target; the shared policy's KG
-refinement pass is never entered. The former ``branch-KG`` / ``weighted-KG``
-arms and the ``--criterion`` switch are gone — with one criterion there is no
-criterion comparison left to configure.
 
 ``weighted-nospatial`` is the weighting ablation. It is ``weighted-EI`` with
 ``spatial_mode="off"``, i.e. ``w = exp(-beta*d_topo)`` with the spatial term
@@ -205,6 +154,18 @@ _COLOURS = {
 #             entirely. This is the ablation.
 W_UNIFORM, W_EXEMPT, W_NOSPATIAL = "uniform", "exempt", "nospatial"
 
+# Spatial term the W_EXEMPT arm's g_spatial uses, set once by --spatial-mode.
+# "l1" is the shipped exogenous form, delta**gamma on the normalised L1
+# distance. "kernel" is the retained rho_hat form — the one older results logged
+# as "on" — where g_spatial reads the *fitted kernel's correlation* between x_e
+# and x_B: a covariance metric rather than a geometric one, closing the
+# weights -> sigma_e -> fit -> lengthscales -> rho_hat -> weights loop that the
+# L1 form was introduced to open. Selectable so that loop can be measured rather
+# than argued about; the default is unchanged, so every existing tag is still an
+# l1 run. W_NOSPATIAL stays "off" either way — it is the arm defined by having no
+# spatial term, so it cannot follow this flag.
+SPATIAL_MODE = "l1"
+
 
 def _arms() -> list[tuple[str, float, str]]:
     """(name, tau, weight_mode) per arm, in plot/report order.
@@ -262,7 +223,8 @@ def _build(arm, beta: float, gamma: float):
     if mode == W_UNIFORM:
         weight_fn = UniformWeight()
     elif mode == W_EXEMPT:
-        weight_fn = ExpProductWeight(beta=beta, gamma=gamma, spatial_mode="l1")
+        weight_fn = ExpProductWeight(beta=beta, gamma=gamma,
+                                     spatial_mode=SPATIAL_MODE)
     elif mode == W_NOSPATIAL:
         weight_fn = ExpProductWeight(beta=beta, gamma=gamma,
                                      spatial_mode="off")
@@ -639,7 +601,7 @@ def _print_hyperparams(cfg, seeds, arms, beta, gamma, out_dir) -> None:
 
     _WEIGHT_DESC = {
         W_UNIFORM:  "Uniform    (no weighting)",
-        W_EXEMPT:   "ExpProduct (spatial_mode='l1', lineage_exempt=True)",
+        W_EXEMPT:   f"ExpProduct (spatial_mode='{SPATIAL_MODE}', lineage_exempt=True)",
         W_NOSPATIAL: "ExpProduct (spatial_mode='off')    <- ABLATION",
     }
     print("\n[arms]")
@@ -655,14 +617,25 @@ def _print_hyperparams(cfg, seeds, arms, beta, gamma, out_dir) -> None:
     # (1 - rho_hat)**gamma -- does NOT carry over: delta and (1 - rho_hat) are
     # different quantities on different scales. Refit before reading anything
     # into a gamma inherited from an older sweep.
-    print("\n[weights]  ExpProductWeight  "
-          "w = exp(-beta*d_topo*delta**gamma),  "
-          "delta = (1/d)*sum|x_e - x_B| in [0,1]")
+    if SPATIAL_MODE == "kernel":
+        print("\n[weights]  ExpProductWeight  "
+              "w = exp(-beta*d_topo*(1 - rho_hat)**gamma),  "
+              "rho_hat = fitted-kernel correlation k(x_e, x_B) in [0,1]")
+    else:
+        print("\n[weights]  ExpProductWeight  "
+              "w = exp(-beta*d_topo*delta**gamma),  "
+              "delta = (1/d)*sum|x_e - x_B| in [0,1]")
     print(f"  {'beta':16s} = {beta}")
-    print(f"  {'gamma':16s} = {gamma}   (exponent on delta; "
+    print(f"  {'gamma':16s} = {gamma}   (exponent on the spatial term; "
           f"0 = topology-only, larger = softer)")
-    print(f"  {'spatial_mode':16s} = l1   "
-          f"(exogenous; 'kernel' is the retained rho_hat ablation)")
+    _MODE_DESC = {
+        "l1":     "exogenous normalised L1 distance (shipped default)",
+        "kernel": "fitted-kernel correlation rho_hat — a COVARIANCE metric, "
+                  "not a geometric one; logged as 'on' in older results. "
+                  "gamma does NOT carry over from an l1 sweep.",
+        "off":    "no spatial term at all (topology only)",
+    }
+    print(f"  {'spatial_mode':16s} = {SPATIAL_MODE}   ({_MODE_DESC[SPATIAL_MODE]})")
 
     print("\n" + "=" * 66)
     print("CHANGES IN THIS SWEEP  (vs. results/sfr/sweep_direction_predicate)")
@@ -1163,11 +1136,20 @@ if __name__ == "__main__":
                    help="skip sfr_sweep.png and the per-round renders. Use when "
                         "re-running only to add CSV columns: the loop is "
                         "unchanged, so the figures would be redrawn identical.")
+    p.add_argument("--spatial-mode", default=SPATIAL_MODE,
+                   choices=("l1", "kernel"),
+                   help="g_spatial form for the weighted-EI arm. 'l1' (default) "
+                        "is the shipped exogenous distance; 'kernel' is the "
+                        "rho_hat covariance form older results logged as 'on'. "
+                        "The nospatial ablation is 'off' regardless.")
     p.add_argument("--tag", default=None,
                    help="namespaces outputs under results/sfr/<tag>/ "
                         "(default: 'sweep_l1_spatial', or "
                         "'sweep_quick' with --quick).")
     args = p.parse_args()
+
+    # Read by _build and the hyperparameter banner. Set before either runs.
+    globals()["SPATIAL_MODE"] = args.spatial_mode
 
     n_seeds = 4 if args.quick else 20
     cfg = QUICK if args.quick else FULL

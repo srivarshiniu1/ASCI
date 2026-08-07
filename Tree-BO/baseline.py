@@ -8,6 +8,7 @@ GP is refit and proposes the next 3 candidates via acquisition.
 
 from __future__ import annotations
 
+import inspect
 from dataclasses import dataclass
 from typing import Callable, Optional
 
@@ -24,7 +25,7 @@ from botorch.models import PairwiseGP, PairwiseLaplaceMarginalLogLikelihood
 from botorch.acquisition import qLogNoisyExpectedImprovement
 from botorch.optim import optimize_acqf
 
-from branch_tree import Tree
+from branch_tree import Tree, emit_round
 
 # Parity constants: every arm must use exactly these values so comparisons
 # are not confounded by acquisition-strategy differences.
@@ -280,6 +281,7 @@ def run_round(
     user_fn: Callable[[Tensor], int],
     round_num: int,
     trust_radius: float = TRUST_RADIUS,
+    elicitation: str = "pick",
 ) -> PairwiseGP:
     """Run one round of preferential BO.
 
@@ -302,14 +304,9 @@ def run_round(
     node_ids = [tree.add_node(tuple(candidates[i].tolist()), parent_id)
                 for i in range(3)]
 
-    # --- user/oracle picks one winner ---
-    winner_idx = user_fn(candidates)
-    winner_id = node_ids[winner_idx]
-    loser_ids = [nid for i, nid in enumerate(node_ids) if i != winner_idx]
-
-    # winner > loser_0, winner > loser_1  (immutable edge log)
-    tree.record_selection(winner_id, loser_ids, round=round_num)
-    tree.set_active(winner_id)
+    # --- user/oracle picks one winner; edges recorded, pointer advanced ---
+    emit_round(tree, node_ids, candidates, user_fn, round_num,
+               mode=elicitation)
 
     # --- refit GP on full comparison log ---
     return fit_model(tree)
@@ -324,6 +321,7 @@ def run_baseline(
     bounds: Tensor,
     user_fn: Callable[[Tensor], int],
     seed: Optional[int] = None,
+    elicitation: str = "pick",
 ) -> tuple[Tree, PairwiseGP]:
     """Run the baseline loop for n_rounds.
 
@@ -341,7 +339,8 @@ def run_baseline(
     model: Optional[PairwiseGP] = None
 
     for r in range(n_rounds):
-        model = run_round(tree, model, bounds, user_fn, round_num=r)
+        model = run_round(tree, model, bounds, user_fn, round_num=r,
+                          elicitation=elicitation)
         print(f"Round {r}: active node {tree.active} at "
               f"x={tree.node(tree.active).x}, "
               f"total edges={len(tree.edges)}")
@@ -367,11 +366,32 @@ def make_oracle(true_fn: Callable[[Tensor], Tensor]) -> Callable[[Tensor], int]:
 
 @dataclass
 class RoundRecord:
-    """Data recorded for one round of the simulated BO loop."""
+    """Data recorded for one round of the simulated BO loop.
+
+    ``order`` is the round's full elicited ordering as candidate indices, best
+    first. ``choice`` is kept as its first element rather than removed: several
+    callers construct this record with ``choice=`` alone — including
+    ``backtrack.policy``, which is frozen — and read ``rec.choice`` back. Both
+    are always populated after construction, so a reader may use either, and
+    ``choice`` cannot drift from ``order[0]`` because ``__post_init__`` derives
+    it there.
+
+    A record built from ``choice=`` alone gets the one-element ``[winner]``:
+    that caller genuinely does not know the loser order, and inventing one would
+    make a pick-mode run look like it had elicited a ranking.
+    """
     round: int
-    candidates: Tensor   # (3, d) — all three options presented
-    choice: int          # index in 0/1/2 of the picked candidate
-    incumbent_x: tuple   # design coords of the new active node
+    candidates: Tensor            # (3, d) — all three options presented
+    choice: Optional[int] = None  # == order[0]; retained for existing callers
+    incumbent_x: tuple = ()       # design coords of the new active node
+    order: Optional[list[int]] = None   # full ordering, best first
+
+    def __post_init__(self) -> None:
+        if self.order is None and self.choice is None:
+            raise ValueError("RoundRecord needs order= or choice=")
+        if self.order is None:
+            self.order = [self.choice]
+        self.choice = self.order[0]
 
 
 def make_probit_oracle(
@@ -396,6 +416,74 @@ def make_probit_oracle(
     return oracle
 
 
+def invoke_round_callback(callback, *args, order: Optional[list[int]] = None) -> None:
+    """Call ``callback(*args)``, adding ``order=`` only if it declares it.
+
+    The round callbacks take the winner index positionally as their fourth
+    argument and every existing consumer uses it as ``if i == choice``. Widening
+    that positional to a list would not raise — ``i == [1, 2, 0]`` is simply
+    always False — so the winner marker would quietly disappear from every
+    diagnostic figure. A silent plotting bug is worse than a loud one, so the
+    ordering is passed as a keyword that only opted-in callbacks receive, and
+    the positional stays the int it has always been.
+
+    Callbacks declaring ``**kwargs`` count as opted in. Anything whose signature
+    cannot be read (builtins, C callables) is called without ``order``, which is
+    the conservative branch.
+    """
+    try:
+        params = inspect.signature(callback).parameters
+    except (TypeError, ValueError):
+        callback(*args)
+        return
+
+    accepts = "order" in params or any(
+        p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()
+    )
+    if accepts:
+        callback(*args, order=order)
+    else:
+        callback(*args)
+
+
+def make_probit_ranking_oracle(
+    true_fn: Callable[[Tensor], Tensor],
+    s: float,
+    rng: Optional[torch.Generator] = None,
+) -> Callable[[Tensor], list[int]]:
+    """Rank-three counterpart of ``make_probit_oracle``.
+
+    Same Thurstone noise model — one independent ε_i ~ N(0, s²) per candidate —
+    but returns the full ordering of candidate indices, best first, rather than
+    the argmax alone. The returned list is always a permutation of
+    ``range(n_candidates)``.
+
+    One noise draw per candidate, not one per comparison
+    ----------------------------------------------------
+    The whole ordering comes from a single set of ε_i, which is what makes the
+    simulated designer *consistent*: the induced pairwise preferences cannot
+    contain a cycle, because they are the order statistics of one vector. That
+    is the modelling claim the extra edge rests on — a designer who ranks is
+    reporting more of one internal judgment, not answering three independent
+    questions. Drawing fresh noise per pair would instead simulate an incoherent
+    designer and would make ``a≻b``, ``b≻c``, ``c≻a`` reachable.
+
+    Because it consumes exactly the same number of normal draws in the same
+    order as ``make_probit_oracle``, a fixed generator seed gives both oracles
+    the same underlying ε vector; with ``s=0`` the first element equals
+    ``make_oracle``'s choice on the same candidates.
+    """
+    def oracle(candidates: Tensor) -> list[int]:
+        with torch.no_grad():
+            u = true_fn(candidates).to(dtype=torch.float64)
+            if s > 0.0:
+                noise = torch.zeros_like(u)
+                noise.normal_(generator=rng)
+                u = u + s * noise
+            return [int(i) for i in torch.argsort(u, descending=True)]
+    return oracle
+
+
 # ---------------------------------------------------------------------------
 # Simulated-designer runner — linear (chain) trajectory
 # ---------------------------------------------------------------------------
@@ -408,6 +496,7 @@ def run_simulation(
     trust_radius: float = TRUST_RADIUS,
     seed: Optional[int] = None,
     round_callback: Optional[Callable] = None,
+    elicitation: str = "pick",
 ) -> tuple[Tree, list[RoundRecord]]:
     """Simulated preferential BO with a probit oracle andd a forced chain tree.
 
@@ -421,7 +510,9 @@ def run_simulation(
         torch.manual_seed(seed)
         np.random.seed(seed)  # scipy (used by optimize_acqf) draws from numpy's RNG
 
-    oracle = make_probit_oracle(true_fn, noise_scale, rng)
+    _make_oracle = (make_probit_ranking_oracle if elicitation == "rank"
+                    else make_probit_oracle)
+    oracle = _make_oracle(true_fn, noise_scale, rng)
 
     tree = Tree()
     center = tuple(((bounds[0] + bounds[1]) / 2).tolist())
@@ -447,13 +538,12 @@ def run_simulation(
             for i in range(3)
         ]
 
-        choice = oracle(candidates)
+        # Linear trajectory: winner is always the next parent, so the pointer
+        # advance emit_round does by default is exactly what this loop wants.
+        order = emit_round(tree, node_ids, candidates, oracle, r,
+                           mode=elicitation)
+        choice = order[0]
         winner_id = node_ids[choice]
-        loser_ids = [nid for i, nid in enumerate(node_ids) if i != choice]
-
-        tree.record_selection(winner_id, loser_ids, round=r)
-        # Linear trajectory: winner is always the next parent.
-        tree.set_active(winner_id)
 
         datapoints, comparisons = _tree_to_model_inputs(tree)
         fitted = _fit_pairwise_gp(datapoints, comparisons, run_seed=seed, round_idx=r)
@@ -461,12 +551,14 @@ def run_simulation(
             model = fitted
 
         if round_callback is not None and model is not None:
-            round_callback(r, model, candidates, choice, proposal_center, trust_radius, bounds, tree)
+            invoke_round_callback(
+                round_callback, r, model, candidates, choice, proposal_center,
+                trust_radius, bounds, tree, order=order)
 
         log.append(RoundRecord(
             round=r,
             candidates=candidates.clone(),
-            choice=choice,
+            order=order,
             incumbent_x=tree.node(winner_id).x,
         ))
 

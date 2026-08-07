@@ -60,6 +60,7 @@ from weights import (
     WeightFunction,
 )
 from weighted_gp import (
+    LAMBDA_RANK3,
     SIGMA_BASE,
     _frozen_covar_module,
     fit_kernel_hyperparameters,
@@ -265,6 +266,7 @@ class HoldoutEvaluator:
         seed: int = 0,
         sigma_base: float = SIGMA_BASE,
         holdout_sigma: str = "edge",
+        lam: float = 1.0,
     ) -> None:
         if holdout_sigma not in ("edge", "base"):
             raise ValueError(f"holdout_sigma must be 'edge' or 'base', got {holdout_sigma!r}")
@@ -273,6 +275,13 @@ class HoldoutEvaluator:
         self.folds = list(folds)
         self.sigma_base = sigma_base
         self.holdout_sigma = holdout_sigma
+        # Precision correction for ranking-derived edges. Default 1.0 leaves
+        # every existing evaluation byte-identical; the loop's shipped value is
+        # weighted_gp.LAMBDA_RANK3. Held here rather than baked into the weight
+        # function because lambda is a property of *how the log was elicited*,
+        # not of how far an edge sits from x_B, and only sigma_for should know
+        # about it.
+        self.lam = lam
         self.x_B = tree.node(tree.active).x
         self.datapoints, _ = _tree_to_model_inputs(tree)
         self._folds = [
@@ -305,7 +314,8 @@ class HoldoutEvaluator:
         """
         w = weight_fn(edges, self.x_B, self.tree, model)
         return torch.as_tensor(
-            sigma_from_weights(w, sigma_base=self.sigma_base), dtype=torch.float64
+            sigma_from_weights(w, sigma_base=self.sigma_base, lam=self.lam),
+            dtype=torch.float64,
         )
 
     def __call__(self, weight_fn: WeightFunction) -> HoldoutScore:
@@ -327,7 +337,9 @@ class HoldoutEvaluator:
                     weight_fn, fd.holdout_edges, kernel
                 ).numpy()
             else:
-                sigma_holdout = self.sigma_base
+                # lambda applies here as well: "base" means "ignore the weights",
+                # not "ignore the elicitation correction".
+                sigma_holdout = self.lam * self.sigma_base
             pred = predict_pair_probabilities(
                 model, self.datapoints, fd.holdout_pairs, sigma=sigma_holdout
             )
@@ -344,6 +356,92 @@ class HoldoutEvaluator:
             n_holdout=int(all_lp.size),
             per_fold=tuple(per_fold),
         )
+
+
+# --------------------------------------------------------------------------- #
+# lambda — fitted, so the theoretical value is checked rather than asserted
+# --------------------------------------------------------------------------- #
+
+#: Grid the lambda profile is evaluated on. Spans "no correction" (1.0) through
+#: well past sqrt(3/2), so a fitted optimum at the low end is a visible result
+#: rather than a boundary artefact.
+LAMBDA_GRID: tuple[float, ...] = (
+    1.0, 1.05, 1.1, 1.15, LAMBDA_RANK3, 1.3, 1.4, 1.5, 1.75, 2.0, 2.5, 3.0,
+)
+
+
+@dataclass(frozen=True)
+class LambdaFit:
+    """Held-out profile of lambda at a fixed weight function.
+
+    ``lam_hat`` maximises held-out mean log-likelihood. ``lam_theory`` is the
+    Plackett-Luce value the loop actually ships; the two are reported side by
+    side deliberately. lambda_hat is a *diagnostic* — a check that the correction
+    points the right way and is roughly the right size — not a tuned parameter to
+    substitute back into the loop. Fitting it per run and using it would make the
+    precision correction depend on the data it corrects.
+    """
+
+    lam_hat: float
+    lam_theory: float
+    lam_grid: tuple[float, ...]
+    mean_log_likelihood: tuple[float, ...]
+    accuracy: tuple[float, ...]
+
+    @property
+    def theory_is_within_grid_resolution(self) -> bool:
+        """True when lambda_hat and the theoretical value are adjacent on the grid."""
+        i = int(np.argmin(np.abs(np.asarray(self.lam_grid) - self.lam_hat)))
+        j = int(np.argmin(np.abs(np.asarray(self.lam_grid) - self.lam_theory)))
+        return abs(i - j) <= 1
+
+    def as_dict(self) -> dict:
+        return {
+            "lam_hat": self.lam_hat,
+            "lam_theory": self.lam_theory,
+            "lam_grid": list(self.lam_grid),
+            "mean_log_likelihood": list(self.mean_log_likelihood),
+            "accuracy": list(self.accuracy),
+        }
+
+
+def profile_lambda(
+    evaluator: HoldoutEvaluator,
+    weight_fn: WeightFunction,
+    *,
+    lam_grid: Sequence[float] = LAMBDA_GRID,
+    lam_theory: float = LAMBDA_RANK3,
+) -> LambdaFit:
+    """Score ``weight_fn`` across ``lam_grid`` on one evaluator.
+
+    Reuses a single ``HoldoutEvaluator`` and swaps ``lam`` between calls rather
+    than constructing one per lambda. That is not only cheaper: each evaluator
+    fits its own per-fold kernel hyperparameters at construction, so rebuilding
+    would let the kernel move with lambda and the profile would no longer be a
+    comparison at fixed everything-else.
+
+    ``evaluator.lam`` is restored afterwards — the caller's object is borrowed,
+    not consumed.
+    """
+    original = evaluator.lam
+    lls: list[float] = []
+    accs: list[float] = []
+    try:
+        for lam in lam_grid:
+            evaluator.lam = float(lam)
+            score = evaluator(weight_fn)
+            lls.append(score.mean_log_likelihood)
+            accs.append(score.accuracy)
+    finally:
+        evaluator.lam = original
+
+    return LambdaFit(
+        lam_hat=float(lam_grid[int(np.argmax(lls))]),
+        lam_theory=float(lam_theory),
+        lam_grid=tuple(float(v) for v in lam_grid),
+        mean_log_likelihood=tuple(lls),
+        accuracy=tuple(accs),
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -388,6 +486,21 @@ def _exp_product_build(theta: np.ndarray) -> ExpProductWeight:
     )
 
 
+def _exp_product_kernel_build(theta: np.ndarray) -> ExpProductWeight:
+    # Same two parameters, the other spatial term: w = exp(−β·d_topo·(1 − ρ̂)^γ)
+    # with ρ̂ the frozen kernel's correlation between x_e and x_B. Registered as
+    # its own spec rather than a flag on ``exp_product`` for the reason stated
+    # there — γ is not transferable between the two — and so the mode is carried
+    # by the fit's own name, into ``FitResult.weight`` and the saved filename.
+    # An artefact whose mode has to be recovered from a memory of how it was run
+    # is an artefact that will eventually be read under the wrong one.
+    return ExpProductWeight(
+        beta=float(np.exp(theta[0])),
+        gamma=float(np.exp(theta[1])),
+        spatial_mode="kernel",
+    )
+
+
 def _sigmoid_build(theta: np.ndarray) -> SigmoidWeight:
     return SigmoidWeight(
         eta_topo=float(theta[0]), eta_spatial=float(theta[1]), bias=float(theta[2])
@@ -415,6 +528,23 @@ SPEC_EXP_PRODUCT = ParamSpec(
     describe=lambda t: {"beta": float(np.exp(t[0])), "gamma": float(np.exp(t[1]))},
 )
 
+#: The kernel-spatial twin of ``SPEC_EXP_PRODUCT``. Deliberately the *same* box,
+#: x0 and sigma0: the two fits are meant to be read side by side, and a γ̂ that
+#: differs because the searches were given different room to move is not a
+#: finding about the spatial terms. Both terms live in [0, 1] — δ by
+#: construction, (1 − ρ̂) because ρ̂ is a correlation — so one box fits both, even
+#: though a given γ means different things under each.
+SPEC_EXP_PRODUCT_KERNEL = ParamSpec(
+    name="exp_product_kernel",
+    param_names=("beta", "gamma"),
+    lower=SPEC_EXP_PRODUCT.lower,
+    upper=SPEC_EXP_PRODUCT.upper,
+    x0=SPEC_EXP_PRODUCT.x0,
+    sigma0=SPEC_EXP_PRODUCT.sigma0,
+    build=_exp_product_kernel_build,
+    describe=SPEC_EXP_PRODUCT.describe,
+)
+
 SPEC_SIGMOID = ParamSpec(
     name="sigmoid",
     param_names=("eta_topo", "eta_spatial", "bias"),
@@ -433,6 +563,7 @@ SPEC_SIGMOID = ParamSpec(
 
 SPECS: dict[str, ParamSpec] = {
     SPEC_EXP_PRODUCT.name: SPEC_EXP_PRODUCT,
+    SPEC_EXP_PRODUCT_KERNEL.name: SPEC_EXP_PRODUCT_KERNEL,
     SPEC_SIGMOID.name: SPEC_SIGMOID,
 }
 

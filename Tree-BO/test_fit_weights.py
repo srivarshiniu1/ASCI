@@ -329,7 +329,10 @@ def test_boxes_contain_the_uniform_weight(name):
     t, rounds, rng = build_chronological(seed=5)
     edges = emit_edges(t, rounds, rng, _topological_weight_of(t))
     x_B = t.node(t.active).x
-    if name == "exp_product":
+    # Keyed on the box's shape, not on one spec's name: both exp-product specs
+    # (l1 and kernel) take the same 2-D corner, and a name test silently sent
+    # the kernel one down the 3-parameter sigmoid branch.
+    if spec.dim == 2:
         theta = np.array([spec.lower[0], spec.lower[1]])   # β→0, γ→0
     else:
         theta = np.array([spec.lower[0], spec.lower[1], spec.upper[2]])  # η→0, bias→large
@@ -510,3 +513,94 @@ def test_recovers_identifiable_structure_across_regimes():
     # much less. The advantage is a fraction of the topological one.
     assert np.mean(shared_adv) < np.mean(topo_adv)
     assert np.mean(shared_adv) < 0.5 * np.mean(topo_adv)
+
+
+# --------------------------------------------------------------------------- #
+# lambda — precision correction for ranking-derived edges (stage 5)
+# --------------------------------------------------------------------------- #
+
+def test_evaluator_lambda_defaults_to_a_no_op():
+    """Every pre-existing evaluation must be unchanged by the new parameter.
+
+    Asserted on one evaluator with ``lam`` swapped in place, not on two built
+    separately: each construction refits its own per-fold kernel hyperparameters.
+    The exact half of the claim is on ``sigma_for``, which is closed-form and
+    deterministic; the score itself is only reproducible to ~1e-12 because the
+    Laplace fit is not bit-stable even across two calls on the same object, so it
+    is compared approximately.
+    """
+    _, _, ev = _evaluator()
+    wf = ExpProductWeight(beta=BETA_TRUE, gamma=GAMMA_TRUE)
+    kernel = _reference_kernel(1)
+    assert ev.lam == 1.0
+
+    exact = ev.sigma_for(wf, ev.edges, kernel)
+    ev.lam = 1.0
+    assert torch.equal(ev.sigma_for(wf, ev.edges, kernel), exact)
+
+    before = ev(wf)
+    after = ev(wf)
+    assert after.mean_log_likelihood == pytest.approx(before.mean_log_likelihood)
+    assert after.accuracy == before.accuracy
+    assert after.n_holdout == before.n_holdout
+
+
+def test_evaluator_lambda_scales_sigma():
+    _, _, ev = _evaluator(lam=fit_weights.LAMBDA_RANK3)
+    _, _, ev1 = _evaluator()
+    kernel = _reference_kernel(1)
+    s_lam = ev.sigma_for(UniformWeight(), ev.edges, kernel)
+    s_one = ev1.sigma_for(UniformWeight(), ev1.edges, kernel)
+    assert torch.allclose(s_lam, fit_weights.LAMBDA_RANK3 * s_one)
+
+
+def test_lambda_above_one_reduces_confidence_not_accuracy():
+    """The correction must move calibration, not flip the model's ordering.
+
+    sigma enters the held-out prediction as a scale on mu_d, and accuracy is
+    ``mu_d > 0`` — a sign test. Inflating sigma cannot change a sign, so a
+    lambda that moved accuracy would mean it had leaked into the posterior mean
+    rather than only into the noise.
+    """
+    wf = ExpProductWeight(beta=BETA_TRUE, gamma=GAMMA_TRUE)
+    _, _, ev1 = _evaluator()
+    _, _, ev2 = _evaluator(lam=2.0)
+    assert ev2(wf).accuracy == ev1(wf).accuracy
+
+
+def test_profile_lambda_returns_a_full_grid_and_restores_the_evaluator():
+    _, _, ev = _evaluator(lam=1.0)
+    wf = ExpProductWeight(beta=BETA_TRUE, gamma=GAMMA_TRUE)
+    fit = fit_weights.profile_lambda(ev, wf, lam_grid=(1.0, 1.25, 1.5))
+
+    assert fit.lam_grid == (1.0, 1.25, 1.5)
+    assert len(fit.mean_log_likelihood) == len(fit.accuracy) == 3
+    assert fit.lam_hat in fit.lam_grid
+    assert fit.lam_theory == pytest.approx(fit_weights.LAMBDA_RANK3)
+    assert ev.lam == 1.0, "evaluator was borrowed, not consumed"
+
+
+def test_profile_lambda_picks_the_grid_argmax():
+    _, _, ev = _evaluator()
+    wf = ExpProductWeight(beta=BETA_TRUE, gamma=GAMMA_TRUE)
+    fit = fit_weights.profile_lambda(ev, wf)
+    best = int(np.argmax(fit.mean_log_likelihood))
+    assert fit.lam_hat == fit.lam_grid[best]
+
+
+def test_profile_lambda_restores_lam_even_when_scoring_raises():
+    _, _, ev = _evaluator(lam=1.0)
+
+    def exploding(*a, **kw):
+        raise RuntimeError("boom")
+
+    with pytest.raises(RuntimeError):
+        fit_weights.profile_lambda(ev, exploding, lam_grid=(1.0, 2.0))
+    assert ev.lam == 1.0
+
+
+def test_lambda_fit_as_dict_is_json_serialisable():
+    _, _, ev = _evaluator()
+    wf = ExpProductWeight(beta=BETA_TRUE, gamma=GAMMA_TRUE)
+    fit = fit_weights.profile_lambda(ev, wf, lam_grid=(1.0, 1.5))
+    json.dumps(fit.as_dict())

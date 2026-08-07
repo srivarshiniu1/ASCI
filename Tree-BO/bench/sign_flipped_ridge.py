@@ -68,7 +68,7 @@ SEP: float = 1.1
 BASIN_W: float = 0.42
 RHO: float = 0.8
 K: float = 3.0
-G: float = 1.0          # ridge saturation (tanh); keeps the per-basin optima interior
+G: float = 3.0          # ridge saturation (tanh); keeps the per-basin optima interior
 FLIP: float = 1.0
 AMPLITUDE: float = 1.0
 

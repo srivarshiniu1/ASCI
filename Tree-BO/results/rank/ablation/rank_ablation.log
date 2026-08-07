@@ -1,0 +1,163 @@
+==================================================================
+HYPERPARAMETERS
+==================================================================
+
+[loop]
+  n_rounds         = 30
+  noise_scale      = 0.1
+  n_seeds          = 20
+  seeds            = [3, 20, 37, 54, 71, 88, 105, 122, 139, 156, 173, 190, 207, 224, 241, 258, 275, 292, 309, 326]
+  flips            = [0.0, 1.0]
+  bounds           = [[0.0, 0.0], [1.0, 1.0]]
+  root             = [0.22499999999999998, 0.5]  (basin A centre)
+
+[branching]  BacktrackPolicy — max_n score(n) > tau * score(active)
+  tau              = 2.0
+  warm_rounds      = 0
+  forced_rounds    = 3
+  kg_m             = 0  (EI-only; KG refinement never runs)
+  imported from experiments.sfr_sweep, not restated — these runs are
+  only comparable to results/sfr/ if the trigger is configured the same.
+
+[cells]  elicitation x anchor; pick/winner is the control
+  pick/winner      2 edges/round   lambda=1.0000   x_e=winner   <- CONTROL
+  pick/midpoint    2 edges/round   lambda=1.0000   x_e=midpoint
+  rank/winner      3 edges/round   lambda=1.2247   x_e=winner
+  rank/midpoint    3 edges/round   lambda=1.2247   x_e=midpoint
+
+[weights]  ExpProductWeight  w = exp(-beta*d_topo*delta**gamma)
+  beta             = 1.0
+  gamma            = 1.0
+  spatial_mode     = l1  (exogenous normalised L1 distance)
+  sigma_base       = 1.0
+  beta/gamma are fixed across all four cells and never re-fitted per
+  cell — a per-cell fit would let the weight function absorb the very
+  difference being measured.
+
+[metrics]
+  post_backtrack_k = 3  (rounds from the jump, inclusive)
+  regret is read off best_so_far_x (posterior argmax over visited
+  nodes), not active_x — after a backtrack the active node is
+  deliberately not the best thing found.
+
+[output]
+  round maps       = first 20 seed(s) per cell/flip
+
+==================================================================
+CELL  pick/winner   (control)
+==================================================================
+
+flip = 0
+  seed 01/20 (seed=3)
+    final_regret=0.2988  backtracks=1  edges/round=2  107.6s
+    backtrack windows: r21:0.2980(k=3)
+    --- per-round diagnostics  flip=0.0 seed=3 (pick/winner arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit   lin  wl_min  wl_med  wl_max sil_l sig_med_l  n_eff  %kept  pk_gap pk_b
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.34,0.32]    1.00 True     2   1.000   1.000   1.000     0     1.000    2.0   100%   0.112    B
+     1  warmup           B              -     4     0    0     nan     nan     nan   0    1.000        [0.35,0.33]    1.00 True     4   1.000   1.000   1.000     0     1.000    4.0   100%   0.206    B
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    1.000        [0.42,0.28]    1.00 True     6   1.000   1.000   1.000     0     1.000    6.0   100%   0.224    B
+     3  warmup           A              -     8     0    0     nan     nan     nan   0    1.000        [0.46,0.27]    1.00 True     8   1.000   1.000   1.000     0     1.000    8.0   100%   0.318    A
+     4  warmup           B              -    10     0    0     nan     nan     nan   0    1.000        [0.50,0.26]    1.00 True    10   1.000   1.000   1.000     0     1.000   10.0   100%   0.298    A
+     5  free             B              -    12     0    0     nan     nan     nan   0    1.000        [0.51,0.26]    1.00 True    12   1.000   1.000   1.000     0     1.000   12.0   100%   0.461    B
+     6  free             A              -    14     0    0     nan     nan     nan   0    1.000        [0.51,0.21]    1.00 True    14   1.000   1.000   1.000     0     1.000   14.0   100%   0.207    A
+     7  free             A              -    16     0    0     nan     nan     nan   0    1.000        [0.49,0.20]    1.00 True    16   1.000   1.000   1.000     0     1.000   16.0   100%   0.229    A
+     8  free             A              -    18     0    0     nan     nan     nan   0    1.000        [0.50,0.21]    1.00 True    18   1.000   1.000   1.000     0     1.000   18.0   100%   0.206    A
+     9  free             A              -    20     0    0     nan     nan     nan   0    1.000        [0.49,0.20]    1.00 True    20   1.000   1.000   1.000     0     1.000   20.0   100%   0.227    A
+    10  free             A              -    22     0    0     nan     nan     nan   0    1.000        [0.54,0.29]    1.00 True    22   1.000   1.000   1.000     0     1.000   22.0   100%   0.303    A
+    11  free             A              -    24     0    0     nan     nan     nan   0    1.000        [0.55,0.31]    1.00 True    24   1.000   1.000   1.000     0     1.000   24.0   100%   0.334    A
+    12  free             B              -    26     0    0     nan     nan     nan   0    1.000        [0.57,0.31]    1.00 True    26   1.000   1.000   1.000     0     1.000   26.0   100%   0.350    A
+    13  free             B              -    28     0    0     nan     nan     nan   0    1.000        [0.59,0.31]    1.00 True    28   1.000   1.000   1.000     0     1.000   28.0   100%   0.413    A
+    14  free             A              -    30     0    0     nan     nan     nan   0    1.000        [0.58,0.31]    1.00 True    30   1.000   1.000   1.000     0     1.000   30.0   100%   0.382    A
+    15  free             B              -    32     0    0     nan     nan     nan   0    1.000        [0.59,0.31]    1.00 True    32   1.000   1.000   1.000     0     1.000   32.0   100%   0.347    A
+    16  free             A              -    34     0    0     nan     nan     nan   0    1.000        [0.57,0.30]    1.00 True    34   1.000   1.000   1.000     0     1.000   34.0   100%   0.308    A
+    17  free             B              -    36     0    0     nan     nan     nan   0    1.000        [0.59,0.29]    1.00 True    36   1.000   1.000   1.000     0     1.000   36.0   100%   0.301    A
+    18  free             A              -    38     0    0     nan     nan     nan   0    1.000        [0.59,0.29]    1.00 True    38   1.000   1.000   1.000     0     1.000   38.0   100%   0.327    A
+    19  free             B              -    40     0    0     nan     nan     nan   0    1.000        [0.60,0.28]    1.00 True    40   1.000   1.000   1.000     0     1.000   40.0   100%   0.362    A
+    20  free             A              -    42     0    0     nan     nan     nan   0    1.000        [0.60,0.30]    1.00 True    42   1.000   1.000   1.000     0     1.000   42.0   100%   0.384    A
+    21  committed-forced B      EI:61->13    44    33   16   0.012   0.196   0.935  10    3.541        [0.56,0.28]    1.00 True    11   1.000   1.000   1.000     0     1.000   24.5    56%   0.443    B
+    22  committed-forced B              -    46    33   16   0.003   0.112   0.967  14    3.892        [0.55,0.27]    1.00 True    13   1.000   1.000   1.000     0     1.000   23.9    52%   0.452    B
+    23  committed-forced A              -    48    33   16   0.005   0.198   0.736  10    1.877        [0.61,0.31]    1.00 True    15   1.000   1.000   1.000     0     1.000   31.2    65%   0.455    A
+    24  committed-forced A              -    50    33   16   0.002   0.155   0.937  14    1.937        [0.58,0.29]    1.00 True    17   1.000   1.000   1.000     0     1.000   30.0    60%   0.372    A
+    25  free             A              -    52    33   16   0.003   0.247   0.826  14    1.527        [0.57,0.29]    1.00 True    19   1.000   1.000   1.000     0     1.000   34.1    66%   0.362    A
+    26  free             B              -    54    33   16   0.057   0.226   0.834   6    2.027        [0.67,0.29]    1.00 True    21   1.000   1.000   1.000     0     1.000   37.6    70%   0.463    B
+    27  free             A              -    56    33   16   0.002   0.109   0.792  14    1.757        [0.65,0.30]    1.00 True    23   1.000   1.000   1.000     0     1.000   35.6    64%   0.432    A
+    28  free             A              -    58    33   16   0.004   0.209   0.776  12    1.599        [0.64,0.29]    1.00 True    25   1.000   1.000   1.000     0     1.000   39.6    68%   0.427    A
+    29  free             A              -    60    33   16   0.002   0.129   0.721  16    1.649        [0.64,0.30]    1.00 True    27   1.000   1.000   1.000     0     1.000   39.3    66%   0.442    A
+    round=21 JUMP criterion=EI [0.354,1.000](A)->[0.871,0.782](B) active_score=0.0009507 target_ei=0.002324 runner_up_ei=0.002324 candidates=42
+
+      wrote 30 round maps -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/rank/ablation/rounds/pick_winner/flip0/seed_0003/
+  seed 02/20 (seed=20)
+    final_regret=0.2673  backtracks=1  edges/round=2  116.5s
+    backtrack windows: r22:0.3553(k=3)
+    --- per-round diagnostics  flip=0.0 seed=20 (pick/winner arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit   lin  wl_min  wl_med  wl_max sil_l sig_med_l  n_eff  %kept  pk_gap pk_b
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.32,0.34]    1.00 True     2   1.000   1.000   1.000     0     1.000    2.0   100%   0.363    B
+     1  warmup           A              -     4     0    0     nan     nan     nan   0    1.000        [0.38,0.31]    1.00 True     4   1.000   1.000   1.000     0     1.000    4.0   100%   0.358    B
+     2  warmup           B              -     6     0    0     nan     nan     nan   0    1.000        [0.36,0.33]    1.00 True     6   1.000   1.000   1.000     0     1.000    6.0   100%   0.301    B
+     3  warmup           A              -     8     0    0     nan     nan     nan   0    1.000        [0.38,0.32]    1.00 True     8   1.000   1.000   1.000     0     1.000    8.0   100%   0.343    B
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    1.000        [0.21,0.37]    1.00 True    10   1.000   1.000   1.000     0     1.000   10.0   100%   0.287    A
+     5  free             A              -    12     0    0     nan     nan     nan   0    1.000        [0.19,0.39]    1.00 True    12   1.000   1.000   1.000     0     1.000   12.0   100%   0.384    A
+     6  free             A              -    14     0    0     nan     nan     nan   0    1.000        [0.18,0.39]    1.00 True    14   1.000   1.000   1.000     0     1.000   14.0   100%   0.337    A
+     7  free             A              -    16     0    0     nan     nan     nan   0    1.000        [0.23,0.39]    1.00 True    16   1.000   1.000   1.000     0     1.000   16.0   100%   0.444    A
+     8  free             A              -    18     0    0     nan     nan     nan   0    1.000        [0.31,0.38]    1.00 True    18   1.000   1.000   1.000     0     1.000   18.0   100%   0.463    A
+     9  free             A              -    20     0    0     nan     nan     nan   0    1.000        [0.37,0.37]    1.00 True    20   1.000   1.000   1.000     0     1.000   20.0   100%   0.463    A
+    10  free             B              -    22     0    0     nan     nan     nan   0    1.000        [0.45,0.36]    1.00 True    22   1.000   1.000   1.000     0     1.000   22.0   100%   0.463    A
+    11  free             B              -    24     0    0     nan     nan     nan   0    1.000        [0.47,0.35]    1.00 True    24   1.000   1.000   1.000     0     1.000   24.0   100%   0.482    A
+    12  free             A              -    26     0    0     nan     nan     nan   0    1.000        [0.44,0.35]    1.00 True    26   1.000   1.000   1.000     0     1.000   26.0   100%   0.474    A
+    13  free             A              -    28     0    0     nan     nan     nan   0    1.000        [0.45,0.34]    1.00 True    28   1.000   1.000   1.000     0     1.000   28.0   100%   0.487    A
+    14  free             B              -    30     0    0     nan     nan     nan   0    1.000        [0.44,0.34]    1.00 True    30   1.000   1.000   1.000     0     1.000   30.0   100%   0.478    A
+    15  free             A              -    32     0    0     nan     nan     nan   0    1.000        [0.44,0.34]    1.00 True    32   1.000   1.000   1.000     0     1.000   32.0   100%   0.478    A
+    16  free             A              -    34     0    0     nan     nan     nan   0    1.000        [0.42,0.32]    1.00 True    34   1.000   1.000   1.000     0     1.000   34.0   100%   0.482    A
+    17  free             B              -    36     0    0     nan     nan     nan   0    1.000        [0.50,0.34]    1.00 True    36   1.000   1.000   1.000     0     1.000   36.0   100%   0.487    A
+    18  free             A              -    38     0    0     nan     nan     nan   0    1.000        [0.56,0.36]    1.00 True    38   1.000   1.000   1.000     0     1.000   38.0   100%   0.470    A
+    19  free             A              -    40     0    0     nan     nan     nan   0    1.000        [0.57,0.36]    1.00 True    40   1.000   1.000   1.000     0     1.000   40.0   100%   0.461    A
+    20  free             A              -    42     0    0     nan     nan     nan   0    1.000        [0.54,0.36]    1.00 True    42   1.000   1.000   1.000     0     1.000   42.0   100%   0.470    A
+    21  free             A              -    44     0    0     nan     nan     nan   0    1.000        [0.50,0.36]    1.00 True    44   1.000   1.000   1.000     0     1.000   44.0   100%   0.478    A
+    22  committed-forced B       EI:64->3    46    43   21   0.000   0.074   0.945  26   11.371        [0.41,0.32]    1.00 True     3   1.000   1.000   1.000     0     1.000   16.1    35%   0.319    B
+    23  committed-forced B              -    48    43   21   0.000   0.018   0.885  30   36.011        [0.39,0.32]    1.00 True     5   1.000   1.000   1.000     0     1.000   14.7    31%   0.277    B
+    24  committed-forced B              -    50    43   21   0.000   0.053   0.926  26   12.154        [0.42,0.33]    1.00 True     7   1.000   1.000   1.000     0     1.000   17.9    36%   0.339    B
+    25  committed-forced B              -    52    43   21   0.000   0.023   0.880  30   17.454        [0.30,0.32]    1.00 True     9   1.000   1.000   1.000     0     1.000   18.9    36%   0.177    B
+    26  free             B              -    54    43   21   0.000   0.029   0.915  28   10.086        [0.29,0.30]    1.00 True    11   1.000   1.000   1.000     0     1.000   21.3    39%   0.142    B
+    27  free             B              -    56    43   21   0.000   0.039   0.869  28    9.465        [0.31,0.28]    1.00 True    13   1.000   1.000   1.000     0     1.000   24.5    44%   0.146    B
+    28  free             B              -    58    43   21   0.000   0.025   0.890  28    8.942        [0.18,0.29]    1.00 True    15   1.000   1.000   1.000     0     1.000   25.1    43%   0.131    B
+    29  free             B              -    60    43   21   0.000   0.028   0.846  30    9.118        [0.18,0.29]    1.00 True    17   1.000   1.000   1.000     0     1.000   27.3    46%   0.112    B
+    round=22 JUMP criterion=EI [0.248,0.591](A)->[0.502,0.720](B) active_score=0.0007737 target_ei=0.001683 runner_up_ei=0.001683 candidates=44
+
+      wrote 30 round maps -> /Users/srivarshini/PycharmProjects/ASCI/Tree-BO/results/rank/ablation/rounds/pick_winner/flip0/seed_0020/
+  seed 03/20 (seed=37)
+    final_regret=0.2946  backtracks=1  edges/round=2  103.1s
+    backtrack windows: r11:0.2990(k=3)
+    --- per-round diagnostics  flip=0.0 seed=37 (pick/winner arm) ---
+     r  phase            bas         jump edges forgn dmax  wf_min  wf_med  wf_max sil  sig_med                 ls      os fit   lin  wl_min  wl_med  wl_max sil_l sig_med_l  n_eff  %kept  pk_gap pk_b
+     0  warmup           B              -     2     0    0     nan     nan     nan   0    1.000        [0.34,0.32]    1.00 True     2   1.000   1.000   1.000     0     1.000    2.0   100%   0.251    B
+     1  warmup           B              -     4     0    0     nan     nan     nan   0    1.000        [0.34,0.32]    1.00 True     4   1.000   1.000   1.000     0     1.000    4.0   100%   0.186    B
+     2  warmup           A              -     6     0    0     nan     nan     nan   0    1.000        [0.39,0.27]    1.00 True     6   1.000   1.000   1.000     0     1.000    6.0   100%   0.191    B
+     3  warmup           B              -     8     0    0     nan     nan     nan   0    1.000        [0.39,0.23]    1.00 True     8   1.000   1.000   1.000     0     1.000    8.0   100%   0.131    B
+     4  warmup           A              -    10     0    0     nan     nan     nan   0    1.000        [0.39,0.24]    1.00 True    10   1.000   1.000   1.000     0     1.000   10.0   100%   0.131    B
+     5  free             B              -    12     0    0     nan     nan     nan   0    1.000        [0.33,0.30]    1.00 True    12   1.000   1.000   1.000     0     1.000   12.0   100%   0.384    B
+     6  free             A              -    14     0    0     nan     nan     nan   0    1.000        [0.34,0.30]    1.00 True    14   1.000   1.000   1.000     0     1.000   14.0   100%   0.484    B
+     7  free             B              -    16     0    0     nan     nan     nan   0    1.000        [0.33,0.31]    1.00 True    16   1.000   1.000   1.000     0     1.000   16.0   100%   0.427    B
+     8  free             B              -    18     0    0     nan     nan     nan   0    1.000        [0.33,0.31]    1.00 True    18   1.000   1.000   1.000     0     1.000   18.0   100%   0.424    B
+     9  free             B              -    20     0    0     nan     nan     nan   0    1.000        [0.32,0.31]    1.00 True    20   1.000   1.000   1.000     0     1.000   20.0   100%   0.337    B
+    10  free             A              -    22     0    0     nan     nan     nan   0    1.000        [0.42,0.32]    1.00 True    22   1.000   1.000   1.000     0     1.000   22.0   100%   0.355    B
+    11  committed-forced B       EI:31->5    24    19    9   0.011   0.265   0.551   2    2.654        [0.39,0.34]    1.00 True     5   1.000   1.000   1.000     0     1.000   15.6    65%   0.413    B
+    12  committed-forced A              -    26    19    9   0.068   0.385   0.793   2    2.417        [0.48,0.32]    1.00 True     7   1.000   1.000   1.000     0     1.000   18.9    73%   0.520    B
+    13  committed-forced A              -    28    19    9   0.020   0.259   0.721   4    3.233        [0.54,0.31]    1.00 True     9   1.000   1.000   1.000     0     1.000   18.4    66%   0.455    A
+    14  committed-forced B              -    30    19    9   0.007   0.300   0.598   2    1.791        [0.52,0.32]    1.00 True    11   1.000   1.000   1.000     0     1.000   21.7    72%   0.424    B
+    15  free             B              -    32    19    9   0.056   0.545   0.693   2    1.446        [0.56,0.30]    1.00 True    13   1.000   1.000   1.000     0     1.000   26.5    83%   0.455    B
+    16  free             A              -    34    19    9   0.094   0.312   0.848   2    1.652        [0.61,0.29]    1.00 True    15   1.000   1.000   1.000     0     1.000   25.9    76%   0.437    A
+    17  free             A              -    36    19    9   0.103   0.425   0.751   0    1.332        [0.61,0.29]    1.00 True    17   1.000   1.000   1.000     0     1.000   29.1    81%   0.483    A
+    18  free             A              -    38    19    9   0.027   0.218   0.735   4    1.181        [0.64,0.29]    1.00 True    19   1.000   1.000   1.000     0     1.000   27.9    73%   0.433    A
+    19  free             B              -    40    19    9   0.040   0.547   0.809   2    1.000        [0.63,0.27]    1.00 True    21   1.000   1.000   1.000     0     1.000   34.6    86%   0.469    B
+    20  free             B              -    42    19    9   0.022   0.462   0.749   2    1.000        [0.63,0.27]    1.00 True    23   1.000   1.000   1.000     0     1.000   36.0    86%   0.452    B
+    21  free             B              -    44    19    9   0.038   0.574   0.879   2    1.000        [0.59,0.27]    1.00 True    25   1.000   1.000   1.000     0     1.000   38.7    88%   0.448    B
+    22  free             B              -    46    19    9   0.068   0.524   0.721   2    1.000        [0.60,0.27]    1.00 True    27   1.000   1.000   1.000     0     1.000   39.8    87%   0.469    B
+    23  free             B              -    48    19    9   0.085   0.497   0.821   2    1.000        [0.60,0.24]    1.00 True    29   1.000   1.000   1.000     0     1.000   41.5    86%   0.483    B
+    24  free             B              -    50    19    9   0.057   0.545   0.787   2    1.000        [0.59,0.23]    1.00 True    31   1.000   1.000   1.000     0     1.000   44.1    88%   0.476    B
+    25  free             B              -    52    19    9   0.029   0.454   0.849   2    1.000        [0.61,0.23]    1.00 True    33   1.000   1.000   1.000     0     1.000   45.7    88%   0.476    B
+    26  free             B              -    54    19    9   0.025   0.585   0.793   2    1.000        [0.60,0.23]    1.00 True    35   1.000   1.000   1.000     0     1.000   48.6    90%   0.457    B
+    27  free             A              -    56    19    9   0.080   0.326   0.842   2    1.000        [0.64,0.23]    1.00 True    37   1.000   1.000   1.000     0     1.000   47.6    85%   0.483    B
+    28  free             B              -    58    19    9   0.038   0.575   0.943   2    1.000        [0.62,0.21]    1.00 True    39   1.000   1.000   1.000     0     1.000   52.2    90%   0.455    B
+    29  free             A              -    60    19    9   0.015   0.255   1.000   4    1.000        [0.71,0.23]    1.00 True    41   1.000   1.000   1.000     0     1.000   49.8    83%   0.506    A
+    round=11 JUMP criterion=EI [0.000,1.000](A)->[0.762,0.367](B) active_score=0.004128 target_ei=0.01119 runner_up_ei=0.01119 candidates=22
+

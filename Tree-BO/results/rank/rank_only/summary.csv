@@ -1,0 +1,2 @@
+elicitation,anchor,n_runs,final_regret,final_regret_se,n_backtracks,post_backtrack_regret,post_backtrack_se,delta_final_vs_control,delta_backtrack_vs_control
+rank,winner,40,0.30431480414486095,0.013192326887216917,47,0.3132767771247413,0.008322823893713052,0.0,0.0

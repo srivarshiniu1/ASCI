@@ -37,6 +37,7 @@ fully-trusted edge (``w = 1``) recovers the stock likelihood exactly.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Optional
 
@@ -93,11 +94,40 @@ def prior_bootstrap_kernel(dim: int) -> ScaleKernel:
     return _make_covar_module(dim)
 
 
+#: Precision correction for edges derived from one ranking of three.
+#:
+#: A ranking of 3 carries 2 degrees of freedom, not 3. Plackett–Luce factorizes
+#: it as P(a first of {a,b,c}) · P(b first of {b,c}) — two independent choices,
+#: the third pair being implied by transitivity. Feeding the probit likelihood
+#: three edges as if they were three separate elicitations therefore overstates
+#: precision by 3/2.
+#:
+#: Inflating σ on all three by λ = sqrt(3/2) divides each edge's precision by
+#: λ² = 3/2, so the round contributes 3/1.5 = 2 edges' worth of information —
+#: exactly the degrees of freedom it has. This is the shipped default and the
+#: methods-section justification; ``fit_weights`` can also fit λ̂ against
+#: held-out preference accuracy as a diagnostic.
+LAMBDA_RANK3: float = math.sqrt(1.5)
+
+
 def sigma_from_weights(
-    w, *, sigma_base: float = SIGMA_BASE, sigma_max: float = SIGMA_MAX
+    w, *, sigma_base: float = SIGMA_BASE, sigma_max: float = SIGMA_MAX,
+    lam: float = 1.0,
 ) -> np.ndarray:
-    """Per-edge noise ``σ_e = min(σ_base / w, σ_max)`` as a float64 array."""
-    return np.minimum(sigma_base / np.asarray(w, dtype=float), sigma_max)
+    """Per-edge noise ``σ_e = min(λ · σ_base / w, σ_max)`` as a float64 array.
+
+    ``lam`` inflates the noise of every edge uniformly, for logs whose edges came
+    from rankings rather than independent pick-one comparisons — see
+    ``LAMBDA_RANK3``. It is applied *before* the ``σ_max`` clamp, so the ceiling
+    still binds: λ makes the model believe an edge less, it cannot push σ_e past
+    the point where the edge is already being ignored.
+
+    The default of 1.0 is an exact no-op, so every existing caller is byte-
+    identical.
+    """
+    if not (lam > 0) or not math.isfinite(lam):
+        raise ValueError(f"lam must be finite and strictly positive, got {lam!r}")
+    return np.minimum(lam * sigma_base / np.asarray(w, dtype=float), sigma_max)
 
 
 # --------------------------------------------------------------------------- #

@@ -34,12 +34,14 @@ import torch
 from torch import Tensor
 from botorch.models import PairwiseGP
 
-from branch_tree import Tree
+from branch_tree import Tree, emit_round
 from baseline import (
     TRUST_RADIUS, WARMUP_ROUNDS,
     _random_candidates, _local_bounds, _propose_candidates,
     _fit_pairwise_gp, _tree_to_model_inputs,
     make_probit_oracle,
+    make_probit_ranking_oracle,
+    invoke_round_callback,
 )
 from backtrack.policy import BacktrackPolicy, RoundState
 from backtrack.scoring import ei_over_grid
@@ -50,6 +52,7 @@ from weighted_gp import (
     fit_weighted_pairwise_gp,
     prior_bootstrap_kernel,
     sigma_from_weights,
+    LAMBDA_RANK3,
 )
 
 
@@ -100,12 +103,16 @@ class BranchingRoundRecord:
     """
     round:         int
     candidates:    Tensor
-    choice:        int
-    active_x:      tuple
-    best_so_far_x: tuple
-    jumped:        bool
-    jump_target:   Optional[int]
-    phase:         str
+    choice:        Optional[int]  = None    # == order[0]; kept for existing callers
+    active_x:      tuple          = ()
+    best_so_far_x: tuple          = ()
+    jumped:        bool           = False
+    jump_target:   Optional[int]  = None
+    phase:         str            = ""
+    # Full elicited ordering, best first. One element when the record was built
+    # from ``choice=`` alone — see baseline.RoundRecord for why that is not
+    # padded out to a full permutation.
+    order:         Optional[list[int]] = None
     # Provenance of the weight computation, so a run's configuration is
     # readable from its log rather than reverse-engineered from weight values.
     # spatial_mode="off" and a cold-start kernel used to be indistinguishable
@@ -117,10 +124,27 @@ class BranchingRoundRecord:
     weight_spatial_mode:  Optional[str] = None
     weight_kernel_source: Optional[str] = None   # "lagged" | "prior_bootstrap"
 
+    def __post_init__(self) -> None:
+        if self.order is None and self.choice is None:
+            raise ValueError("BranchingRoundRecord needs order= or choice=")
+        if self.order is None:
+            self.order = [self.choice]
+        self.choice = self.order[0]
+
 
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
+
+def _fmt_vec(t, places: int = 4) -> str:
+    """Comma-joined fixed-point rendering of a tensor of any shape.
+
+    Exists so the round diagnostic works in any dimension; ``.item()`` silently
+    restricted this loop to 1-D latents.
+    """
+    return ", ".join(f"{v:.{places}f}"
+                     for v in torch.as_tensor(t).detach().reshape(-1).tolist())
+
 
 def _visited_nodes(tree: Tree) -> list[int]:
     """Node ids the run actually stood on, sorted.
@@ -319,6 +343,7 @@ def run_branching_simulation(
     bt_grid_n:      int                       = 256,
     weight_fn:      Optional[WeightFunction]  = None,
     dump_weights:   bool                      = False,
+    elicitation:    str                       = "pick",
 ) -> tuple[Tree, list[BranchingRoundRecord]]:
     """Chain designer with optional BacktrackPolicy and extended round records.
 
@@ -365,7 +390,12 @@ def run_branching_simulation(
         torch.manual_seed(seed)
         np.random.seed(seed)
 
-    oracle = make_probit_oracle(true_fn, noise_scale, rng)
+    _make_oracle = (make_probit_ranking_oracle if elicitation == "rank"
+                    else make_probit_oracle)
+    oracle = _make_oracle(true_fn, noise_scale, rng)
+    # sqrt(3/2) in rank mode: one elicitation act produced all three edges,
+    # so their joint precision must match the ranking's 2 degrees of freedom.
+    _lam = LAMBDA_RANK3 if elicitation == "rank" else 1.0
 
     # ── Initial tree ─────────────────────────────────────────────────────────
     tree = Tree()
@@ -434,12 +464,19 @@ def run_branching_simulation(
             candidates = _propose_candidates(model, bounds, proposal_center, trust_radius)
 
         if model is not None:
+            # Diagnostic only — no number in the run depends on this block.
+            # It was written against the 1-D benchmarks and used ``.item()`` on
+            # the active design, the trust bounds and the lengthscale, each of
+            # which raises the moment d > 1. The SFR latent is 2-D, so this loop
+            # could not be run on it at all. Formatted per-dimension instead.
             active_x_dbg = torch.tensor(tree.node(tree.active).x, dtype=torch.float64)
-            x_B = active_x_dbg.item()
-            tr_lb, tr_ub = _local_bounds(active_x_dbg, bounds, trust_radius).squeeze(-1).tolist()
-            print(f"round={r} active_x={x_B:.4f} tr_bounds={tr_lb:.4f},{tr_ub:.4f} "
-                  f"cands={candidates.flatten().tolist()} "
-                  f"ls={model.covar_module.base_kernel.lengthscale.item():.4f}")
+            x_B = _fmt_vec(active_x_dbg)
+            tr = _local_bounds(active_x_dbg, bounds, trust_radius)
+            tr_lb, tr_ub = _fmt_vec(tr[0]), _fmt_vec(tr[1])
+            ls = _fmt_vec(model.covar_module.base_kernel.lengthscale.detach())
+            print(f"round={r} active_x=[{x_B}] tr_bounds=[{tr_lb}],[{tr_ub}] "
+                  f"cands={[[round(v, 4) for v in row] for row in candidates.tolist()]} "
+                  f"ls=[{ls}]")
 
         # ── TREE UPDATE ─────────────────────────────────────────────────────
         parent_id = tree.active
@@ -448,12 +485,10 @@ def run_branching_simulation(
             for i in range(3)
         ]
 
-        choice    = oracle(candidates)
+        order     = emit_round(tree, node_ids, candidates, oracle, r,
+                           mode=elicitation)
+        choice    = order[0]
         winner_id = node_ids[choice]
-        loser_ids = [nid for i, nid in enumerate(node_ids) if i != choice]
-
-        tree.record_selection(winner_id, loser_ids, round=r)
-        tree.set_active(winner_id)
 
         # ── GP REFIT ────────────────────────────────────────────────────────
         datapoints, comparisons = _tree_to_model_inputs(tree)
@@ -479,7 +514,7 @@ def run_branching_simulation(
             w_vec = weight_fn(
                 tree.edges, tree.node(tree.active).x, tree, weight_kernel
             )
-            sigma = torch.as_tensor(sigma_from_weights(w_vec), dtype=torch.float64)
+            sigma = torch.as_tensor(sigma_from_weights(w_vec, lam=_lam), dtype=torch.float64)
             fitted = fit_weighted_pairwise_gp(
                 datapoints, comparisons, sigma, run_seed=seed, round_idx=r
             )
@@ -507,14 +542,15 @@ def run_branching_simulation(
             print(_jump_decision_summary(r, tree, policy.last_decision))
 
         if round_callback is not None and model is not None:
-            round_callback(r, model, candidates, choice, proposal_center,
-                           trust_radius, bounds, tree)
+            invoke_round_callback(
+                round_callback, r, model, candidates, choice, proposal_center,
+                trust_radius, bounds, tree, order=order)
 
         # ── RECORD ─────────────────────────────────────────────────────────
         log.append(BranchingRoundRecord(
             round=r,
             candidates=candidates.clone(),
-            choice=choice,
+            order=order,
             active_x=tree.node(winner_id).x,
             best_so_far_x=_best_so_far(model, tree),
             jumped=(jump_target is not None),

@@ -195,20 +195,73 @@ class WeightFunction(Protocol):
 # Features
 # --------------------------------------------------------------------------- #
 
+#: Legal values for ``edge_features(anchor=...)``. See that function.
+ANCHOR_WINNER = "winner"
+ANCHOR_MIDPOINT = "midpoint"
+ANCHORS = (ANCHOR_WINNER, ANCHOR_MIDPOINT)
+
+
+def _anchor_points(edges: Sequence[Edge], tree: Tree, anchor: str) -> np.ndarray:
+    """``(n, d)`` spatial anchor per edge, under ``anchor``.
+
+    One helper for all three spatial readers — ``edge_features``, ``delta_l1``
+    and ``rho_hat``. They must agree: ``ExpProductWeight`` takes ``sq_dist``
+    from the first and ``delta`` from the second in the same call, so an anchor
+    threaded into one and not the others would silently mix two conventions
+    inside a single weight, and under the default ``spatial_mode="l1"`` the flag
+    would not reach the live arm at all.
+
+    Validated here rather than only at the callers: this is the single point
+    every anchor-aware path funnels through, so an unrecognised value cannot
+    reach a distance computation and be silently treated as "midpoint".
+    """
+    if anchor not in ANCHORS:
+        raise ValueError(f"anchor must be one of {ANCHORS}, got {anchor!r}")
+
+    x_w = np.array([tree.node(e.winner).x for e in edges], dtype=float)
+    if anchor == ANCHOR_WINNER:
+        return x_w
+    x_l = np.array([tree.node(e.loser).x for e in edges], dtype=float)
+    return 0.5 * (x_w + x_l)
+
+
 def edge_features(
-    edges: Sequence[Edge], x_B: Sequence[float], tree: Tree
+    edges: Sequence[Edge], x_B: Sequence[float], tree: Tree,
+    *, anchor: str = ANCHOR_WINNER,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Per-edge ``(d_topo, squared spatial distance to x_B, lineage)``, shape (n,).
 
-    ``d_topo`` and ``lineage`` are both measured against ``tree.active``. The
-    spatial anchor of an edge is its winner's design location. Returns three
-    empty arrays for an empty log rather than raising, so a weight function is
-    safe to call on round 0.
+    ``d_topo`` and ``lineage`` are both measured against ``tree.active``. Returns
+    three empty arrays for an empty log rather than raising, so a weight function
+    is safe to call on round 0.
 
     ``lineage`` is a boolean mask from ``Tree.is_lineage_edge`` and is *not*
     ``d_topo == 0`` — see that method for why the two differ, and for the
     backtrack state where the difference has teeth.
+
+    The spatial anchor
+    ------------------
+    ``anchor`` selects the point an edge is measured from:
+
+    ``"winner"`` (default)
+        ``x_e = x_winner``. What every result under ``results/`` was generated
+        with, so the default keeps this function byte-identical.
+    ``"midpoint"``
+        ``x_e = (x_winner + x_loser) / 2``. Motivated by rank-three elicitation:
+        a loser-vs-loser edge's winner is a *rejected* sibling, so under
+        ``"winner"`` the edge anchors away from ``x_B`` and the spatial term
+        discounts it — new information suppressed by the mechanism meant to
+        protect locality. The midpoint reading is also the more consistent one
+        in general: utility rises from loser to winner, so the gradient the
+        comparison reports lives between them, not at one end.
+
+    Neither is presumed correct. For a loser-vs-loser edge whose endpoints
+    straddle the winner, the midpoint can land the round's *least* reliable
+    comparison nearest ``x_B``, which is a real cost. The choice is an
+    experimental arm, not a default to be argued about — see stage 6.
     """
+    if anchor not in ANCHORS:
+        raise ValueError(f"anchor must be one of {ANCHORS}, got {anchor!r}")
     x_B_arr = np.asarray(x_B, dtype=float).reshape(-1)
     if len(edges) == 0:
         return (np.zeros(0, dtype=float), np.zeros(0, dtype=float),
@@ -220,7 +273,7 @@ def edge_features(
     lineage = np.fromiter(
         (tree.is_lineage_edge(e) for e in edges), dtype=bool, count=len(edges)
     )
-    x_e = np.array([tree.node(e.winner).x for e in edges], dtype=float)
+    x_e = _anchor_points(edges, tree, anchor)
     if x_e.shape[-1] != x_B_arr.shape[-1]:
         raise ValueError(
             f"x_B has dimension {x_B_arr.shape[-1]}, tree designs have {x_e.shape[-1]}"
@@ -267,7 +320,8 @@ def _reject_delta_outside_the_unit_interval(delta: np.ndarray, where: str) -> No
 
 
 def delta_l1(
-    edges: Sequence[Edge], x_B: Sequence[float], tree: Tree
+    edges: Sequence[Edge], x_B: Sequence[float], tree: Tree,
+    *, anchor: str = ANCHOR_WINNER,
 ) -> np.ndarray:
     """Normalized L1 distance from each edge's winner to ``x_B``, in [0, 1].
 
@@ -291,7 +345,7 @@ def delta_l1(
         return np.zeros(0, dtype=float)
 
     x_B_arr = np.asarray(x_B, dtype=float).reshape(-1)
-    x_e = np.array([tree.node(e.winner).x for e in edges], dtype=float)
+    x_e = _anchor_points(edges, tree, anchor)
     if x_e.shape[-1] != x_B_arr.shape[-1]:
         raise ValueError(
             f"x_B has dimension {x_B_arr.shape[-1]}, tree designs have {x_e.shape[-1]}"
@@ -334,7 +388,8 @@ def _kernel_dtype(kernel):
 
 
 def rho_hat(
-    edges: Sequence[Edge], x_B: Sequence[float], tree: Tree, model
+    edges: Sequence[Edge], x_B: Sequence[float], tree: Tree, model,
+    *, anchor: str = ANCHOR_WINNER,
 ) -> np.ndarray:
     """Kernel correlation between each edge's winner and ``x_B``, in (0, 1].
 
@@ -386,7 +441,7 @@ def rho_hat(
             "nn.Module.to is in-place and this kernel belongs to the caller. "
             "Build it with baseline._make_covar_module, which returns float64."
         )
-    x_e = np.array([tree.node(e.winner).x for e in edges], dtype=float)
+    x_e = _anchor_points(edges, tree, anchor)
     x_B_arr = np.asarray(x_B, dtype=float).reshape(1, -1)
     with torch.no_grad():
         # The inputs are converted to the kernel's dtype, never the reverse.
@@ -442,6 +497,14 @@ class _FeatureWeight:
     #: not a continuous hyperparameter, and ``params`` feeds the CMA-ES/L-BFGS
     #: parameter vectors in ``fit_weights``.
     lineage_exempt: bool = True
+
+    #: Which point an edge is measured from — ``"winner"`` (today's behaviour,
+    #: and what every result under ``results/`` used) or ``"midpoint"``. Like
+    #: ``lineage_exempt`` this selects a mode rather than being a continuous
+    #: hyperparameter, so it is *not* in the optimizer's theta vector; unlike it,
+    #: it does appear in ``params``, because a fitted (beta, gamma) is only
+    #: interpretable alongside the anchor it was fitted under.
+    anchor: str = ANCHOR_WINNER
 
     def _consults_kernel(self) -> bool:
         """Whether ``__call__`` has to compute ρ̂, and hence needs a ``model``.
@@ -532,18 +595,21 @@ class _FeatureWeight:
         tree: Tree,
         model,
     ) -> np.ndarray:
-        d_topo, sq_dist, lineage = edge_features(edges, x_B, tree)
+        d_topo, sq_dist, lineage = edge_features(
+            edges, x_B, tree, anchor=self.anchor
+        )
         # ρ̂ is computed only where it is read. Calling it unconditionally would
         # make every arm — including the two that are defined by not consulting
         # the GP — require a fitted model, which is the coupling the L1 form
         # exists to remove.
         rho = (
-            rho_hat(edges, x_B, tree, model)
+            rho_hat(edges, x_B, tree, model, anchor=self.anchor)
             if self._consults_kernel()
             else np.zeros(len(edges), dtype=float)
         )
         return self.weight_from_features(
-            d_topo, sq_dist, lineage, rho, delta_l1(edges, x_B, tree)
+            d_topo, sq_dist, lineage, rho,
+            delta_l1(edges, x_B, tree, anchor=self.anchor)
         )
 
 
@@ -628,6 +694,7 @@ class ExpProductWeight(_FeatureWeight):
     gamma: float = 1.0
     spatial_mode: str = "l1"
     lineage_exempt: bool = True
+    anchor: str = ANCHOR_WINNER
 
     def __post_init__(self) -> None:
         if self.beta < 0:
@@ -647,10 +714,12 @@ class ExpProductWeight(_FeatureWeight):
                 f"spatial_mode must be one of {SPATIAL_MODES}, got "
                 f"{self.spatial_mode!r}"
             )
+        if self.anchor not in ANCHORS:
+            raise ValueError(f"anchor must be one of {ANCHORS}, got {self.anchor!r}")
 
     @property
     def params(self) -> dict:
-        return {"beta": self.beta, "gamma": self.gamma}
+        return {"beta": self.beta, "gamma": self.gamma, "anchor": self.anchor}
 
     def _consults_kernel(self) -> bool:
         return self.spatial_mode == "kernel"
@@ -716,6 +785,7 @@ class SigmoidWeight(_FeatureWeight):
     eta_spatial: float = 0.0
     bias: float = 0.0
     lineage_exempt: bool = True
+    anchor: str = ANCHOR_WINNER
 
     @property
     def params(self) -> dict:
@@ -723,6 +793,7 @@ class SigmoidWeight(_FeatureWeight):
             "eta_topo": self.eta_topo,
             "eta_spatial": self.eta_spatial,
             "bias": self.bias,
+            "anchor": self.anchor,
         }
 
     def _graded_weight(
@@ -774,6 +845,7 @@ class LineageOnlyWeight(_FeatureWeight):
     """
 
     eps: float = 1e-6
+    anchor: str = ANCHOR_WINNER
 
     def __post_init__(self) -> None:
         if not (0 < self.eps <= 1):
@@ -781,7 +853,7 @@ class LineageOnlyWeight(_FeatureWeight):
 
     @property
     def params(self) -> dict:
-        return {"eps": self.eps}
+        return {"eps": self.eps, "anchor": self.anchor}
 
     def _graded_weight(
         self,

@@ -174,12 +174,29 @@ def _model_surfaces(model, per_axis: int = _ACQ_GRID_N):
     )
 
 
-def _round_state(tree, r: int):
+def _round_state(tree, r: int, log=None):
     """Reconstruct the tree as of round ``r`` from the edge log.
 
     Returns (visible, winner_ids, loser_ids, fork) where ``fork`` is
     (root_id, b_id) once a B-node (a non-root child of the root) exists among the
     visible nodes, else None.
+
+    ``winner_ids`` means *the design the designer selected* — the node the run
+    actually moved to — because that is what the caller draws as the search
+    trajectory: a thick basin-coloured line and a coloured marker.
+
+    Why it is read off ``log`` and not off the edges
+    ------------------------------------------------
+    "Winner of some comparison" and "design the designer chose" are the same set
+    only under pick-one elicitation. Under rank-three the middle design wins the
+    loser-vs-loser comparison — ``c`` beats ``b`` in ``[a, c, b]`` — so deriving
+    winners from ``e.winner`` marks *two* nodes per round as selected and draws a
+    trajectory branch into ``c``, which the run never visited. ``c`` is a
+    rejected proposal that happens to have outranked another rejected proposal.
+
+    Falls back to the edge-derived set when ``log`` is absent or its records
+    predate ``winner_id``; that path is exact for pick-mode logs and is what
+    every pre-existing figure was drawn with.
     """
     winner_ids: set[int] = set()
     loser_ids: set[int] = set()
@@ -187,6 +204,16 @@ def _round_state(tree, r: int):
         if e.round <= r:
             winner_ids.add(e.winner)
             loser_ids.add(e.loser)
+
+    selected = {
+        w for rec in (log or [])[: r + 1]
+        if (w := getattr(rec, "winner_id", None)) is not None
+    }
+    if selected:
+        # Anything that only ever "won" a loser-vs-loser comparison is a
+        # rejected proposal: keep it visible, but as a loser.
+        loser_ids |= winner_ids - selected
+        winner_ids = selected
 
     # Pull in every ancestor so parents/checkpoints (incl. the fork B-node and
     # the root) are visible even though they never appear as a winner/loser.
@@ -315,7 +342,7 @@ def _draw_tree(ax, tree, log, r, optima):
     ``optima`` is a precomputed list of (x0, x1) true per-basin optima so the
     dense optima grid is not recomputed per panel/round.
     """
-    visible, winner_ids, loser_ids, fork = _round_state(tree, r)
+    visible, winner_ids, loser_ids, fork = _round_state(tree, r, log)
 
     # Edges: winner-path edges coloured by the child's basin; loser stubs grey.
     for nid in visible:

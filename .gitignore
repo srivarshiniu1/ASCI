@@ -1,0 +1,16 @@
+.venv/
+.idea/
+__pycache__/
+*.pyc
+.claude/
+.pytest_cache/
+
+# Per-round diagnostic plots. Regenerable from the sweep trajectory CSVs via
+# sfr/tree_plot.py, and there are ~7.7k of them (~3 GB) — far over GitHub's
+# 2 GB per-push limit. The summary figures and all CSVs/logs stay tracked.
+**/results/**/rounds/
+**/tree_rounds/
+
+# macOS / nohup noise
+.DS_Store
+nohup.out

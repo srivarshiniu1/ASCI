@@ -23,7 +23,7 @@ trigger never fires and the run never leaves its starting branch.
 What is SFR-specific here (and hence why this is not just ``run_staged_nd``)
 --------------------------------------------------------------------------
   unlocalised   Proposals are not localised to the active node in any way. Every
-  proposals     post-warm-up round optimises qNEI over the full domain. There is
+  proposals     post-warm-up round optimises qUCB over the full domain. There is
                 no trust region (the l2 ball in ``sfr.trust_ball`` is gone from
                 this path; ``scripted_loop`` still uses it) and no basin clip, so
                 neither the incumbent's coordinates nor the side of x0 = 0.5 it
@@ -69,6 +69,7 @@ from typing import Optional
 
 import numpy as np
 import torch
+from botorch.acquisition import qUpperConfidenceBound
 from torch import Tensor
 
 from backtrack.policy import BacktrackPolicy, RoundState
@@ -83,7 +84,6 @@ from baseline import (
     make_probit_oracle,
     make_probit_ranking_oracle,
     optimize_acqf,
-    qLogNoisyExpectedImprovement,
 )
 from branch_tree import Tree, emit_round
 from sfr.scripted_loop import (
@@ -104,6 +104,21 @@ from weights import UniformWeight, WeightFunction
 # Backtrack scoring grid: BT_GRID_PER_AXIS^dim points over the full domain.
 BT_GRID_PER_AXIS: int = 64
 
+# Exploration weight for the proposal acquisition. BoTorch's qUCB evaluates
+# mean + sqrt(beta * pi / 2) * |Y - mean| over the MC samples, so this is a
+# 0.63-sd bonus: proposals are near-greedy on the posterior mean. That is
+# deliberate. Exploration in this loop is the branching policy's job — the
+# trigger is what moves the run to a different basin — so the proposer is left
+# to exploit wherever the run currently is rather than roaming on its own.
+#
+# The PairwiseGP latent has no scale of its own (it is identified only up to a
+# positive affine map), but both UCB terms live in that same latent scale, so
+# the ratio beta controls is scale-free. What is *not* scale-free is comparing
+# a UCB value against anything else: unlike NEI it is not an improvement over
+# the incumbent, it can be negative, and its magnitude means nothing alone.
+# That is why the branching trigger still scores on NEI via ``ei_over_grid``.
+UCB_BETA: float = 0.25
+
 
 def build_bt_grid(bounds: Tensor, per_axis: int = BT_GRID_PER_AXIS) -> Tensor:
     """Dense (per_axis^d, d) meshgrid over ``bounds`` for the EI/KG scoring pass."""
@@ -121,14 +136,23 @@ def _propose_candidates_global(
     q: int = 3,
     num_restarts: int = 5,
     raw_samples: int = 128,
+    beta: float = UCB_BETA,
 ) -> Tensor:
-    """qNEI over the full domain — no trust region, no basin clip.
+    """qUCB over the full domain — no trust region, no basin clip.
 
     The active node does not enter candidate generation at all. Where the run
     currently stands no longer bounds where it may propose next; only the
     posterior does.
+
+    ``beta`` is low by default (see ``UCB_BETA``), so this exploits: it chases
+    posterior mean rather than variance. Crossing to the other basin unprompted
+    is correspondingly rarer than it was under qNEI, which pushed toward
+    unexplored regions on its own. Basin changes are now overwhelmingly the
+    policy's doing — which sharpens the branching result rather than diluting
+    it, but it does mean the ``crossed_split`` / ``active_basin`` distinction in
+    the module docstring matters more, not less.
     """
-    acqf = qLogNoisyExpectedImprovement(model, X_baseline=model.datapoints)
+    acqf = qUpperConfidenceBound(model, beta=beta)
     candidates, _ = optimize_acqf(
         acqf, bounds=bounds, q=q, num_restarts=num_restarts, raw_samples=raw_samples,
     )
